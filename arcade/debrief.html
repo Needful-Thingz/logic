@@ -2,189 +2,72 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Needful Thingz - Mission Debrief</title>
-    
-    <!-- Supabase CDN Added -->
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap');
-
+        * { box-sizing: border-box; }
         body {
-            background-color: #0d1117;
-            color: #c9d1d9;
-            font-family: 'Share Tech Mono', monospace;
-            margin: 0;
-            padding: 20px;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            height: 100vh;
-            overflow: hidden;
-            text-align: center;
+            margin: 0; padding: 16px;
+            background: radial-gradient(circle at center, #0f172a 0%, #020617 100%);
+            color: #e2e8f0; font-family: 'Segoe UI', Tahoma, sans-serif;
+            min-height: 100vh; display: flex; flex-direction: column;
+            align-items: center; justify-content: center; overflow-y: auto;
         }
-
-        .container {
-            background: #161b22;
-            border: 2px solid #30363d;
-            border-radius: 8px;
-            padding: 40px;
-            max-width: 600px;
-            box-shadow: 0 8px 24px rgba(0,0,0,0.8);
+        .card {
+            background: rgba(15, 23, 42, 0.95); border: 2px solid #00ffff;
+            border-radius: 12px; padding: 18px 24px; max-width: 620px; width: 100%;
+            text-align: center; box-shadow: 0 0 25px rgba(0, 255, 255, 0.25);
         }
-
-        h1 {
-            font-size: 48px;
-            margin: 0 0 10px 0;
-            text-transform: uppercase;
-            letter-spacing: 2px;
+        h1 { margin: 0 0 8px 0; font-size: 28px; letter-spacing: 2px; text-transform: uppercase; }
+        .win { color: #00ff88; text-shadow: 0 0 12px rgba(0,255,136,0.5); }
+        .lose { color: #ff3355; text-shadow: 0 0 12px rgba(255,51,85,0.5); }
+        .stats { font-size: 16px; color: #38bdf8; margin: 10px 0; font-weight: bold; }
+        .promo {
+            background: rgba(2, 132, 199, 0.15); border: 1px solid #0284c7;
+            border-radius: 8px; padding: 10px; margin: 12px 0; font-size: 12px; color: #bae6fd;
         }
-
-        .win-text { color: #00ff00; text-shadow: 0 0 15px rgba(0, 255, 0, 0.5); }
-        .lose-text { color: #ff0000; text-shadow: 0 0 15px rgba(255, 0, 0, 0.5); }
-
-        h2 {
-            color: #00aaff;
-            font-size: 24px;
-            margin: 10px 0;
+        .btn-row { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 14px; }
+        .btn {
+            padding: 12px 20px; font-size: 14px; font-weight: bold; text-transform: uppercase;
+            border: none; border-radius: 8px; cursor: pointer; text-decoration: none;
+            color: #000; background: #00ffff; box-shadow: 0 0 12px rgba(0,255,255,0.4);
         }
-
-        /* New Score Styling */
-        .score-display {
-            color: #ffaa00;
-            font-size: 32px;
-            margin: 20px 0;
-            text-shadow: 0 0 10px rgba(255, 170, 0, 0.5);
-            font-weight: bold;
-        }
-
-        p {
-            font-size: 16px;
-            line-height: 1.5;
-            color: #8b949e;
-            margin-bottom: 30px;
-        }
-
-        .btn-resolve {
-            display: inline-block;
-            background: linear-gradient(180deg, #0077ff 0%, #0044aa 100%);
-            color: white;
-            text-decoration: none;
-            padding: 20px 40px;
-            font-size: 20px;
-            font-weight: bold;
-            border-radius: 6px;
-            text-transform: uppercase;
-            box-shadow: 0 0 20px rgba(0, 119, 255, 0.4);
-            transition: transform 0.1s, box-shadow 0.2s;
-            letter-spacing: 1px;
-            border: 1px solid #58a6ff;
-            margin-bottom: 15px;
-            width: 80%;
-        }
-
-        .btn-resolve:hover {
-            transform: scale(1.05);
-            box-shadow: 0 0 30px rgba(0, 119, 255, 0.8);
-        }
-
-        .btn-replay {
-            display: inline-block;
-            background: transparent;
-            color: #ffaa00;
-            text-decoration: none;
-            padding: 15px 30px;
-            font-size: 16px;
-            border: 2px solid #ffaa00;
-            border-radius: 6px;
-            transition: background 0.2s, color 0.2s;
-            width: 80%;
-        }
-
-        .btn-replay:hover {
-            background: #ffaa00;
-            color: #000;
-        }
-
-        .brand-footer {
-            margin-top: 30px;
-            font-size: 12px;
-            color: #484f58;
-        }
+        .btn-secondary { background: #f59e0b; color: #000; }
     </style>
 </head>
 <body>
-
-    <div class="container">
-        <h1 id="status-title">STANDBY...</h1>
-        <h2 id="hook-text">Processing Mission Data</h2>
-        
-        <!-- Final Score Display -->
-        <div id="score-display" class="score-display">FINAL SCORE: CALCULATING...</div>
-        
-        <p>
-            The arcade may be chaotic, but your property management doesn't have to be. 
-            Join the <strong>Kill the Clipboard</strong> campaign and streamline your maintenance triage, technician routing, and vendor management.
-        </p>
-
-        <a href="https://resolve.needfulthingz.com" class="btn-resolve">Access Resolve Platform</a><br>
-        <a href="index.html" class="btn-replay">Return to Hangar</a>
+    <div class="card">
+        <h1 id="title-text" class="win">SECTOR CLEARED</h1>
+        <div class="stats" id="score-text">SCORE: 0 | REWARD: +500 CR</div>
+        <div class="promo">
+            <strong>KILL THE CLIPBOARD — RESOLVE BY NEEDFUL THINGZ</strong><br>
+            Streamline operations with the Resolve platform while your Vanguard squad reloads.
+        </div>
+        <div class="btn-row">
+            <a href="index.html" class="btn">RETURN TO ARMORY TERMINAL</a>
+            <a href="pvp1v1.html" class="btn btn-secondary">1V1 PROVING GROUNDS</a>
+        </div>
     </div>
-
-    <div class="brand-footer">
-        Powered by Needful Thingz LLC
-    </div>
-
     <script>
-        // Check the URL to see if they won or lost
-        const urlParams = new URLSearchParams(window.location.search);
-        const result = urlParams.get('status');
+        const params = new URLSearchParams(window.location.search);
+        const status = params.get('status') || 'win';
+        const score = params.get('score') || '1000';
+        const mode = params.get('mode') || 'campaign';
+        const titleEl = document.getElementById('title-text');
+        const scoreEl = document.getElementById('score-text');
 
-        const title = document.getElementById('status-title');
-        const hook = document.getElementById('hook-text');
-        const scoreDisplay = document.getElementById('score-display');
-
-        if (result === 'win') {
-            title.textContent = "SECTOR CLEARED";
-            title.className = "win-text";
-            hook.textContent = "Now it's time to clear your maintenance backlog.";
+        let curCredits = parseInt(localStorage.getItem('nt_credits') || '1500', 10);
+        if (status === 'win') {
+            let reward = mode === 'battleroyale' ? 1000 : (mode === 'pvp1v1' ? 750 : 500);
+            curCredits += reward;
+            localStorage.setItem('nt_credits', curCredits.toString());
+            titleEl.textContent = mode === 'battleroyale' ? 'VICTORY ROYALE!' : (mode === 'pvp1v1' ? '1V1 PROVING GROUNDS VICTORY!' : 'SECTOR CLEARED!');
+            titleEl.className = 'win';
+            scoreEl.textContent = 'SCORE: ' + score + ' |EARNED: +' + reward + ' CR | BANK: ' + curCredits + ' CR';
         } else {
-            title.textContent = "TEAM WIPED";
-            title.className = "lose-text";
-            hook.textContent = "Don't let your daily operations suffer the same fate.";
-        }
-
-        // --- SUPABASE SCORE FETCHING ---
-        const supabaseUrl = localStorage.getItem('supabaseUrl') || '';
-        const supabaseKey = localStorage.getItem('supabaseAnonKey') || '';
-        
-        if (supabaseUrl && supabaseKey) {
-            const supabase = window.supabase.createClient(supabaseUrl, supabaseKey);
-            
-            async function fetchFinalScore() {
-                try {
-                    const { data: { user } } = await supabase.auth.getUser();
-                    if (user) {
-                        const { data, error } = await supabase.from('profiles').select('score').eq('id', user.id).single();
-                        if (data && data.score !== undefined) {
-                            scoreDisplay.textContent = `FINAL SCORE: ${data.score}`;
-                        } else {
-                            scoreDisplay.textContent = "FINAL SCORE: ERROR";
-                        }
-                    } else {
-                        scoreDisplay.textContent = "FINAL SCORE: GUEST MODE";
-                    }
-                } catch (err) {
-                    console.error("Error fetching score:", err);
-                    scoreDisplay.textContent = "FINAL SCORE: OFFLINE";
-                }
-            }
-            
-            fetchFinalScore();
-        } else {
-            scoreDisplay.textContent = "FINAL SCORE: DATABASE DISCONNECTED";
+            titleEl.textContent = 'SQUAD ELIMINATED';
+            titleEl.className = 'lose';
+            scoreEl.textContent = 'SCORE: ' + score + ' | BANK: ' + curCredits + ' CR';
         }
     </script>
 </body>

@@ -3,177 +3,229 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Needful Thingz - System Login</title>
-    
-    <!-- SUPABASE V2 CDN -->
+    <title>Vanguard X - Secure Uplink</title>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap');
-
         body {
             background-color: #0d1117;
             color: #c9d1d9;
-            font-family: 'Share Tech Mono', monospace;
+            font-family: 'Courier New', Courier, monospace;
             margin: 0;
-            padding: 20px;
+            padding: 16px;
             display: flex;
             flex-direction: column;
             align-items: center;
             justify-content: center;
-            height: 90vh;
-            overflow-x: hidden;
+            min-height: 100vh;
+            box-sizing: border-box;
         }
-
         .login-container {
             background: #161b22;
-            border: 2px solid #30363d;
+            border: 2px solid #00aaff;
             border-radius: 8px;
-            padding: 40px;
+            padding: 24px 28px;
             width: 100%;
-            max-width: 400px;
-            box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+            max-width: 420px;
+            box-shadow: 0 8px 24px rgba(0, 170, 255, 0.25);
             text-align: center;
+            box-sizing: border-box;
         }
-
         h1 {
-            color: #00aaff;
-            font-size: 28px;
-            margin-top: 0;
+            color: #00ffff;
+            font-size: 24px;
+            margin: 0 0 6px 0;
             text-transform: uppercase;
             letter-spacing: 2px;
-            text-shadow: 0 0 10px rgba(0, 170, 255, 0.5);
         }
-
         p {
             color: #8b949e;
-            font-size: 14px;
-            margin-bottom: 25px;
+            font-size: 12px;
+            margin: 0 0 16px 0;
         }
-
         input {
-            width: 90%;
+            width: 100%;
             background: #0d1117;
-            color: #c9d1d9;
+            color: #ffffff;
             border: 1px solid #30363d;
-            padding: 12px;
-            margin-bottom: 15px;
-            font-family: 'Share Tech Mono', monospace;
-            font-size: 16px;
+            padding: 11px 12px;
+            margin-bottom: 11px;
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 15px;
             border-radius: 4px;
+            box-sizing: border-box;
             outline: none;
         }
-
-        input:focus {
-            border-color: #00aaff;
-        }
-
+        input:focus { border-color: #00ffff; }
         .btn {
             width: 100%;
-            padding: 15px;
-            font-size: 18px;
-            font-family: 'Share Tech Mono', monospace;
+            padding: 12px;
+            font-size: 15px;
+            font-family: 'Courier New', Courier, monospace;
             font-weight: bold;
             text-transform: uppercase;
-            border-radius: 6px;
+            border-radius: 5px;
             cursor: pointer;
-            margin-bottom: 10px;
+            margin-bottom: 9px;
             border: none;
-            transition: transform 0.1s, box-shadow 0.2s;
         }
-
         .btn-login {
-            background: linear-gradient(180deg, #00aaff 0%, #0077cc 100%);
-            color: white;
-            box-shadow: 0 0 15px rgba(0, 170, 255, 0.4);
+            background: linear-gradient(180deg, #00aaff 0%, #0066cc 100%);
+            color: #fff;
         }
-
-        .btn-login:hover {
-            transform: scale(1.02);
-            box-shadow: 0 0 25px rgba(0, 170, 255, 0.7);
-        }
-
         .btn-register {
             background: transparent;
-            color: #8b949e;
-            border: 1px solid #30363d;
-        }
-
-        .btn-register:hover {
-            border-color: #ffaa00;
             color: #ffaa00;
+            border: 1px solid #ffaa00;
         }
-
-        #error-msg {
+        .btn-guest {
+            background: #1f2630;
+            color: #88c0d0;
+            border: 1px solid #30363d;
+            font-size: 13px;
+            padding: 9px;
+        }
+        #status-msg {
+            margin-top: 8px;
+            font-size: 13px;
+            min-height: 18px;
             color: #ff5555;
-            margin-top: 15px;
-            font-size: 14px;
-            min-height: 20px;
         }
     </style>
 </head>
 <body>
-
     <div class="login-container">
-        <h1>Secure Uplink</h1>
-        <p>AUTHENTICATE TO ACCESS DEPLOYMENT PROTOCOLS</p>
-        
+        <h1>Operator Uplink</h1>
+        <p>ENTER CALLSIGN & CREDENTIALS TO SYNC VANGUARD PROFILE</p>
+
+        <input type="text" id="username" maxlength="20" placeholder="OPERATOR CALLSIGN (USERNAME)" autocomplete="off">
         <input type="email" id="email" placeholder="OPERATOR EMAIL" required>
         <input type="password" id="password" placeholder="PASSWORD" required>
-        
+
         <button class="btn btn-login" onclick="handleLogin()">LOGIN</button>
         <button class="btn btn-register" onclick="handleRegister()">REGISTER NEW OPERATOR</button>
-        
-        <div id="error-msg"></div>
+        <button class="btn btn-guest" onclick="continueAsGuest()">CONTINUE WITH CALLSIGN ONLY</button>
+
+        <div id="status-msg"></div>
     </div>
 
     <script>
-        // ==========================================
-        // SUPABASE INITIALIZATION
-        // ==========================================
-        const { createClient } = supabase;
         const supabaseUrl = 'https://zndgwxlnwftschvwwvob.supabase.co';
         const supabaseKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpuZGd3eGxud2Z0c2Nodnd3dm9iIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODY4MTg1MzksImV4cCI6MjEwMjM5NDUzOX0.jqXapcoBUOyG0TbE8AX0hKQQu6Pl_b-j2Qb-yrf8t6Q';
-        const supabaseClient = createClient(supabaseUrl, supabaseKey);
+        let supabaseClient = null;
+        try {
+            if (window.supabase && typeof window.supabase.createClient === 'function') {
+                supabaseClient = window.supabase.createClient(supabaseUrl, supabaseKey);
+            }
+        } catch (e) {}
 
+        const usernameInput = document.getElementById('username');
         const emailInput = document.getElementById('email');
         const passwordInput = document.getElementById('password');
-        const errorMsg = document.getElementById('error-msg');
+        const statusMsg = document.getElementById('status-msg');
 
-        // ==========================================
-        // AUTHENTICATION LOGIC
-        // ==========================================
+        const savedName = localStorage.getItem('nt_username');
+        if (savedName) usernameInput.value = savedName;
+
+        function sanitizeCallsign(raw, fallbackEmail) {
+            let clean = (raw || '').trim().replace(/[^a-zA-Z0-9_\- ]/g, '').slice(0, 20);
+            if (!clean && fallbackEmail && fallbackEmail.includes('@')) {
+                clean = fallbackEmail.split('@')[0].replace(/[^a-zA-Z0-9_\-]/g, '').slice(0, 20);
+            }
+            return clean || 'VANGUARD_OP';
+        }
+
+        function continueAsGuest() {
+            const callsign = sanitizeCallsign(usernameInput.value, emailInput.value);
+            localStorage.setItem('nt_username', callsign);
+            statusMsg.style.color = '#00ffcc';
+            statusMsg.textContent = 'CALLSIGN LOCKED: ' + callsign.toUpperCase() + '. ROUTING...';
+            setTimeout(() => { window.location.href = 'index.html'; }, 600);
+        }
+
         async function handleLogin() {
-            errorMsg.textContent = "Authenticating...";
+            statusMsg.style.color = '#ffff00';
+            statusMsg.textContent = 'AUTHENTICATING...';
+            if (!supabaseClient) {
+                continueAsGuest();
+                return;
+            }
             const { data, error } = await supabaseClient.auth.signInWithPassword({
-                email: emailInput.value,
+                email: emailInput.value.trim(),
                 password: passwordInput.value
             });
 
             if (error) {
-                errorMsg.textContent = error.message;
-            } else {
-                errorMsg.style.color = "#00ff00";
-                errorMsg.textContent = "Access Granted. Rerouting...";
-                // Redirect to the squad config screen on success
-                setTimeout(() => { window.location.href = 'index.html'; }, 1000);
+                statusMsg.style.color = '#ff5555';
+                statusMsg.textContent = error.message;
+                return;
             }
+
+            let callsign = sanitizeCallsign(usernameInput.value, emailInput.value);
+            if (data && data.user) {
+                const { data: pRow } = await supabaseClient
+                    .from('players')
+                    .select('username, credits')
+                    .eq('id', data.user.id)
+                    .maybeSingle();
+
+                if (usernameInput.value.trim()) {
+                    await supabaseClient.from('players').upsert({
+                        id: data.user.id,
+                        username: callsign,
+                        updated_at: new Date().toISOString()
+                    });
+                } else if (pRow && pRow.username) {
+                    callsign = pRow.username;
+                } else if (data.user.user_metadata && data.user.user_metadata.username) {
+                    callsign = data.user.user_metadata.username;
+                }
+                if (pRow && typeof pRow.credits === 'number') {
+                    localStorage.setItem('nt_credits', String(pRow.credits));
+                }
+            }
+
+            localStorage.setItem('nt_username', callsign);
+            statusMsg.style.color = '#00ff88';
+            statusMsg.textContent = 'WELCOME BACK, ' + callsign.toUpperCase() + '!';
+            setTimeout(() => { window.location.href = 'index.html'; }, 800);
         }
 
         async function handleRegister() {
-            errorMsg.textContent = "Registering...";
+            const callsign = sanitizeCallsign(usernameInput.value, emailInput.value);
+            statusMsg.style.color = '#ffff00';
+            statusMsg.textContent = 'REGISTERING OPERATOR ' + callsign.toUpperCase() + '...';
+
+            if (!supabaseClient) {
+                continueAsGuest();
+                return;
+            }
+
             const { data, error } = await supabaseClient.auth.signUp({
-                email: emailInput.value,
-                password: passwordInput.value
+                email: emailInput.value.trim(),
+                password: passwordInput.value,
+                options: {
+                    data: { username: callsign }
+                }
             });
 
             if (error) {
-                errorMsg.textContent = error.message;
-            } else {
-                errorMsg.style.color = "#00aaff";
-                errorMsg.textContent = "Registration Successful! You may now Login.";
-                // Note: The database trigger (handle_new_user) will run in the background right now!
+                statusMsg.style.color = '#ff5555';
+                statusMsg.textContent = error.message;
+                return;
             }
+
+            localStorage.setItem('nt_username', callsign);
+            if (data && data.user) {
+                await supabaseClient.from('players').upsert({
+                    id: data.user.id,
+                    username: callsign,
+                    credits: 100,
+                    updated_at: new Date().toISOString()
+                });
+            }
+
+            statusMsg.style.color = '#00ffff';
+            statusMsg.textContent = 'OPERATOR ' + callsign.toUpperCase() + ' REGISTERED! YOU MAY NOW LOGIN.';
         }
     </script>
 </body>

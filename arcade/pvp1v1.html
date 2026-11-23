@@ -1,0 +1,1431 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Needful Thingz - 1v1 Proving Grounds</title>
+    <script src="https://cdn.jsdelivr.net/npm/phaser@3.55.2/dist/phaser.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdn.jsdelivr.net/npm/phaser3-rex-plugins@1.1.39/dist/rexvirtualjoystickplugin.min.js"></script>
+    <style>
+        body { margin: 0; padding: 0; background-color: #140c1c; overflow: hidden; user-select: none; -webkit-user-select: none; }
+        canvas { display: block; margin: 0 auto; position: relative; z-index: 10; }
+    </style>
+</head>
+<body>
+<script>
+    const config = {
+        type: Phaser.AUTO,
+        scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH, width: 800, height: 400 },
+        transparent: true,
+        physics: { default: 'arcade', arcade: { gravity: { y: 800 }, debug: false } },
+        scene: { preload: preload, create: create, update: update }
+    };
+
+    const game = new Phaser.Game(config);
+
+    let player, joyStickLeft, platforms, conveyorGroup, bioGroup;
+    let uiElements = [];
+    let meleeText, gunText, ammoText, grenadeText, actionText, rosterText, scoreText, centerMsgText;
+    let facingDirection = 0, currentScene, grenadesGroup;
+    let score = 0;
+    let isPaused = false;
+    let moveLeft = false, moveRight = false;
+
+    let bg1Tile, bg2Tile, bg3Tile, arenaBg;
+
+    const weaponArmory = {
+        'Knife': { name: 'Combat Knife', damage: 28, reach: 40, pierce: 0.15, stun: 0, speed: 80, color: 0xcccccc },
+        'Sword': { name: 'Broadsword', damage: 35, reach: 75, pierce: 0.50, stun: 0, speed: 150, color: 0xff3333 },
+        'Whip':  { name: 'Energy Whip',  damage: 12, reach: 240, pierce: 0.90, stun: 1.0, speed: 250, color: 0x00ffff }
+    };
+    let weaponKeys = ['Knife', 'Sword', 'Whip'];
+
+    const gunArmory = {
+        'Pistol':                  { name: 'Service Pistol',          damage: 15,  fireRate: 300,  speed: 900,  count: 1, color: 0xcccccc, lifespan: 1000 },
+        'Shotgun':                 { name: 'Pump Shotgun',            damage: 10,  fireRate: 800,  speed: 850,  count: 5, color: 0xffaa00, lifespan: 450 },
+        'Rifle':                   { name: 'Assault Rifle',           damage: 8,   fireRate: 100,  speed: 1200, count: 1, color: 0x00ff00, lifespan: 800 },
+        'Sniper':                  { name: 'Heavy Sniper',            damage: 60,  fireRate: 1200, speed: 2000, count: 1, color: 0xff00ff, lifespan: 1500 },
+        'GrenadeL':                { name: 'Grenade Tube',            damage: 45,  fireRate: 800,  speed: 500,  count: 1, color: 0xff5500, lifespan: 1200 },
+        'Rocket':                  { name: 'RPG Launcher',            damage: 90,  fireRate: 1000, speed: 900,  count: 1, color: 0xff0000, lifespan: 2000 },
+        'Plasma_Devastator':       { name: 'APEX: Plasma Devastator',       damage: 150, fireRate: 650,  speed: 1050, count: 1, color: 0xff4500, lifespan: 1400, ultType: 'plasma', aoeRadius: 160 },
+        'Plasma Devastator':       { name: 'APEX: Plasma Devastator',       damage: 150, fireRate: 650,  speed: 1050, count: 1, color: 0xff4500, lifespan: 1400, ultType: 'plasma', aoeRadius: 160 },
+        'PlasmaDevastator':        { name: 'APEX: Plasma Devastator',       damage: 150, fireRate: 650,  speed: 1050, count: 1, color: 0xff4500, lifespan: 1400, ultType: 'plasma', aoeRadius: 160 },
+        'plasma_devastator':       { name: 'APEX: Plasma Devastator',       damage: 150, fireRate: 650,  speed: 1050, count: 1, color: 0xff4500, lifespan: 1400, ultType: 'plasma', aoeRadius: 160 },
+        'Singularity_Cannon':      { name: 'APEX: Singularity Cannon',      damage: 185, fireRate: 950,  speed: 750,  count: 1, color: 0xaa00ff, lifespan: 1600, ultType: 'singularity', aoeRadius: 210 },
+        'Singularity Cannon':      { name: 'APEX: Singularity Cannon',      damage: 185, fireRate: 950,  speed: 750,  count: 1, color: 0xaa00ff, lifespan: 1600, ultType: 'singularity', aoeRadius: 210 },
+        'SingularityCannon':       { name: 'APEX: Singularity Cannon',      damage: 185, fireRate: 950,  speed: 750,  count: 1, color: 0xaa00ff, lifespan: 1600, ultType: 'singularity', aoeRadius: 210 },
+        'singularity_cannon':      { name: 'APEX: Singularity Cannon',      damage: 185, fireRate: 950,  speed: 750,  count: 1, color: 0xaa00ff, lifespan: 1600, ultType: 'singularity', aoeRadius: 210 },
+        'Arc_Lightning_Projector': { name: 'APEX: Arc-Lightning Projector', damage: 55,  fireRate: 170,  speed: 1550, count: 2, color: 0x00ffff, lifespan: 850,  ultType: 'arc', aoeRadius: 150 },
+        'Arc-Lightning Projector': { name: 'APEX: Arc-Lightning Projector', damage: 55,  fireRate: 170,  speed: 1550, count: 2, color: 0x00ffff, lifespan: 850,  ultType: 'arc', aoeRadius: 150 },
+        'ArcLightningProjector':   { name: 'APEX: Arc-Lightning Projector', damage: 55,  fireRate: 170,  speed: 1550, count: 2, color: 0x00ffff, lifespan: 850,  ultType: 'arc', aoeRadius: 150 },
+        'arc_lightning_projector': { name: 'APEX: Arc-Lightning Projector', damage: 55,  fireRate: 170,  speed: 1550, count: 2, color: 0x00ffff, lifespan: 850,  ultType: 'arc', aoeRadius: 150 }
+    };
+
+    const ordnanceArmory = {
+        'Frag': { name: 'Frag Grenade', damage: 55, radius: 120, fuse: 750, maxAmmo: 3, cooldown: 800, color: 0x00ff00 }
+    };
+    let activeOrdnance = ordnanceArmory['Frag'];
+
+    let savedRoster = localStorage.getItem('nt_roster');
+    const playerRoster = savedRoster ? JSON.parse(savedRoster) : [
+        { name: "Vanguard", spriteKey: 'vanguard', color: 0x00aaff, melee: 'Whip',  gun1: 'Rifle', gun2: 'Plasma_Devastator' },
+        { name: "Recon",    spriteKey: 'recon',    color: 0xaaaa00, melee: 'Knife', gun1: 'Rifle', gun2: 'Singularity_Cannon' },
+        { name: "Heavy",    spriteKey: 'heavy',    color: 0xaa00ff, melee: 'Sword', gun1: 'Rifle', gun2: 'Arc_Lightning_Projector' }
+    ];
+
+    let currentRosterIndex = 0, activeCharDef = playerRoster[currentRosterIndex];
+    let playerHealth = 100, jumps = 0, playerHealthBar;
+    let currentWeaponIndex = 0, activeWeapon = weaponArmory[activeCharDef.melee] || weaponArmory['Knife'];
+    let activeGun = gunArmory[activeCharDef.gun1] || gunArmory['Rifle'];
+    let usingPrimaryGun = true;
+
+    let lastFiredTime = 0;
+    let currentOrdnanceAmmo = 3, lastTossedTime = 0;
+
+    let specialCharge = 0, specialReady = false, meleeHitbox;
+    const specialMax = 100;
+    let specialButton, specialGraphics;
+    let droneActive = false, drone, lastDroneFire = 0;
+
+    let comboStep = 0, isAttacking = false, inputBuffered = false, canCancel = false;
+    let attackActiveTimer, attackRecoveryTimer;
+    let isBlocking = false, isDashing = false, canDash = true, isInvincible = false, isSpawning = false;
+    let isFiring = false;
+
+    let enemiesGroup, enemyProjectiles;
+    const WORLD_WIDTH = 6400;
+    let boss, bossActive = false, bossDefeated = false, bossHpBar, bossWall, arenaRightWall;
+    let bioGraphicLayers = [];
+    let conveyorBelts = [];
+
+    function preload() {
+        this.load.plugin('rexvirtualjoystickplugin', 'https://cdn.jsdelivr.net/npm/phaser3-rex-plugins@1.1.39/dist/rexvirtualjoystickplugin.min.js', true);
+
+        this.load.image('bg1', 'assets/bg1.png');
+        this.load.image('bg2', 'assets/bg2.png');
+        this.load.image('bg3', 'assets/bg3.png');
+        this.load.image('floorTile', 'assets/floor_lvl2.png');
+
+        this.load.spritesheet('vanguard', 'assets/vanguard.png', { frameWidth: 56, frameHeight: 37 });
+        this.load.spritesheet('recon', 'assets/recon.png', { frameWidth: 56, frameHeight: 37 });
+        this.load.spritesheet('heavy', 'assets/heavy.png', { frameWidth: 56, frameHeight: 37 });
+        this.load.spritesheet('grunt', 'assets/enemy.grunt.png', { frameWidth: 56, frameHeight: 37 });
+
+        this.load.spritesheet('boss_idle', 'assets/boss_idle_lvl4.png', { frameWidth: 80, frameHeight: 80 });
+        this.load.spritesheet('boss_run', 'assets/boss_run_lvl4.png', { frameWidth: 80, frameHeight: 80 });
+        this.load.spritesheet('boss_run_shot', 'assets/boss_run-shoot_lvl4.png', { frameWidth: 80, frameHeight: 80 });
+        this.load.spritesheet('boss_jump', 'assets/boss_jump_lvl4.png', { frameWidth: 80, frameHeight: 80 });
+        this.load.spritesheet('boss_hurt', 'assets/boss_hurt_lvl4.png', { frameWidth: 80, frameHeight: 80 });
+    }
+
+    function create() {
+        currentScene = this;
+        this.input.addPointer(5);
+
+        let dGraphics = this.make.graphics({x: 0, y: 0, add: false});
+        dGraphics.fillStyle(0x222222, 1); dGraphics.fillRoundedRect(0, 6, 20, 12, 4);
+        dGraphics.fillStyle(0x777777, 1); dGraphics.fillRect(6, 2, 8, 20);
+        dGraphics.fillStyle(0x00ffff, 1); dGraphics.fillCircle(16, 12, 5);
+        dGraphics.fillStyle(0xffffff, 1); dGraphics.fillCircle(17, 11, 2);
+        dGraphics.generateTexture('drone_tex', 24, 24);
+        let vfxGfx = this.make.graphics({x: 0, y: 0, add: false}); vfxGfx.fillStyle(0xffffff, 1); vfxGfx.fillCircle(4, 4, 4); vfxGfx.generateTexture('vfx_flare', 8, 8);
+
+        this.physics.world.setBounds(0, 0, WORLD_WIDTH, 400);
+        this.physics.world.setBoundsCollision(true, true, true, false);
+        this.cameras.main.setBounds(0, 0, WORLD_WIDTH, 400);
+
+        arenaBg = this.add.rectangle(5600, 0, 800, 400, 0x000810).setOrigin(0, 0).setDepth(-10);
+
+        if (this.textures.exists('bg1')) { let s1 = 400 / this.textures.get('bg1').getSourceImage().height; bg1Tile = this.add.tileSprite(0, 0, WORLD_WIDTH / s1, 400 / s1, 'bg1').setOrigin(0, 0).setScale(s1).setScrollFactor(0.1).setDepth(-5); }
+        if (this.textures.exists('bg2')) { let s2 = 400 / this.textures.get('bg2').getSourceImage().height; bg2Tile = this.add.tileSprite(0, 400, WORLD_WIDTH / s2, 400 / s2, 'bg2').setOrigin(0, 1).setScale(s2).setScrollFactor(0.4).setDepth(-4); }
+        if (this.textures.exists('bg3')) { let s3 = 400 / this.textures.get('bg3').getSourceImage().height; bg3Tile = this.add.tileSprite(0, 400, WORLD_WIDTH / s3, 400 / s3, 'bg3').setOrigin(0, 1).setScale(s3).setScrollFactor(0.7).setDepth(-3); }
+
+        grenadesGroup = this.physics.add.group();
+        enemiesGroup = this.physics.add.group();
+        enemyProjectiles = this.physics.add.group();
+        playerProjectiles = this.physics.add.group();
+        platforms = this.physics.add.staticGroup();
+        conveyorGroup = this.physics.add.staticGroup();
+        bioGroup = this.physics.add.staticGroup();
+
+        // PLATFORMS & BIO-ACID VATS
+        platforms.add(this.add.tileSprite(200, 360, 400, 32, 'floorTile'));
+        platforms.add(this.add.tileSprite((400+800)/2, 360, (800-400), 32, 'floorTile'));
+
+        platforms.add(this.add.tileSprite(1000, 360, 400, 32, 'floorTile'));
+        platforms.add(this.add.tileSprite(1000, 220, 200, 32, 'floorTile'));
+
+        platforms.add(this.add.tileSprite((1200+2000)/2, 360, (2000-1200), 32, 'floorTile'));
+        platforms.add(this.add.tileSprite(1450, 230, 150, 32, 'floorTile'));
+        platforms.add(this.add.tileSprite(1750, 170, 150, 32, 'floorTile'));
+
+        createConveyor(2250, 360, 500, 2.0);
+
+        platforms.add(this.add.tileSprite((2500+3400)/2, 360, (3400-2500), 32, 'floorTile'));
+        platforms.add(this.add.tileSprite(2750, 250, 150, 32, 'floorTile'));
+        platforms.add(this.add.tileSprite(3150, 190, 150, 32, 'floorTile'));
+
+        platforms.add(this.add.tileSprite(3600, 360, 400, 32, 'floorTile'));
+        platforms.add(this.add.tileSprite(3600, 220, 200, 32, 'floorTile'));
+
+        platforms.add(this.add.tileSprite((3800+4600)/2, 360, (4600-3800), 32, 'floorTile'));
+        platforms.add(this.add.tileSprite(4050, 230, 150, 32, 'floorTile'));
+        platforms.add(this.add.tileSprite(4350, 150, 150, 32, 'floorTile'));
+
+        createConveyor(4850, 360, 500, -2.5);
+
+        platforms.add(this.add.tileSprite((5100+5500)/2, 360, (5500-5100), 32, 'floorTile'));
+        platforms.add(this.add.tileSprite(5300, 220, 150, 32, 'floorTile'));
+
+        platforms.add(this.add.tileSprite(6000, 360, 1000, 32, 'floorTile'));
+
+        bossWall = this.add.rectangle(5600, -400, 40, 400, 0x00ffff).setOrigin(0, 0);
+        this.physics.add.existing(bossWall, false);
+        bossWall.body.setImmovable(true);
+        bossWall.body.setAllowGravity(false);
+        bossWall.body.checkCollision.none = true;
+
+        arenaRightWall = this.add.rectangle(6380, 200, 40, 400, 0x00ffff).setAlpha(0);
+        this.physics.add.existing(arenaRightWall, true);
+
+        let floorHitboxOffset = 14;
+        platforms.getChildren().forEach(p => { p.body.y += floorHitboxOffset; });
+        conveyorGroup.getChildren().forEach(c => { c.body.y += floorHitboxOffset; });
+
+        // GRUNTS
+        [
+            [300, 270], [900, 270], [1100, 270], [1000, 120], [1450, 120], [1750, 70],
+            [2150, 270], [2350, 270], [2750, 120], [3150, 70], [3500, 270], [3700, 270],
+            [3600, 120], [4050, 120], [4750, 270], [4950, 270], [5650, 270], [5800, 270]
+        ].forEach(pos => spawnEnemyAt(pos[0], pos[1]));
+
+        // BUFFED PROTOTYPE ANDROID BOSS (2600 HP, 900 ARMOR)
+        boss = this.physics.add.sprite(6100, 150, 'boss_idle');
+        boss.setScale(2.2);
+        boss.body.setSize(30, 65);
+        boss.body.setOffset(25, 15);
+        boss.body.setCollideWorldBounds(true);
+        boss.enemyData = { isBoss: true, hp: 2600, maxHp: 2600, armor: 900, maxArmor: 900, state: 'sleep', isStunned: false, actionTimer: 0, lastShot: 0, lastMelee: 0 };
+        enemiesGroup.add(boss);
+
+        this.anims.create({ key: 'boss_anim_idle', frames: this.anims.generateFrameNumbers('boss_idle', { start: 0, end: 3 }), frameRate: 8, repeat: -1 });
+        this.anims.create({ key: 'boss_anim_run', frames: this.anims.generateFrameNumbers('boss_run', { start: 0, end: 9 }), frameRate: 15, repeat: -1 });
+        this.anims.create({ key: 'boss_anim_run_shot', frames: this.anims.generateFrameNumbers('boss_run_shot', { start: 0, end: 9 }), frameRate: 15, repeat: -1 });
+        this.anims.create({ key: 'boss_anim_jump', frames: this.anims.generateFrameNumbers('boss_jump', { start: 0, end: 5 }), frameRate: 10, repeat: -1 });
+        this.anims.create({ key: 'boss_anim_hurt', frames: this.anims.generateFrameNumbers('boss_hurt', { start: 0, end: 1 }), frameRate: 8, repeat: 0 });
+
+        ['vanguard', 'recon', 'heavy', 'grunt'].forEach(char => {
+            this.anims.create({ key: `${char}_unarmed_idle`, frames: this.anims.generateFrameNumbers(char, { start: 50, end: 50 }), frameRate: 4, repeat: -1 });
+            this.anims.create({ key: `${char}_run_normal`, frames: this.anims.generateFrameNumbers(char, { start: 62, end: 67 }), frameRate: 12, repeat: -1 });
+            this.anims.create({ key: `${char}_punch_right`, frames: this.anims.generateFrameNumbers(char, { start: 91, end: 95 }), frameRate: 15 });
+            this.anims.create({ key: `${char}_punch_left`, frames: this.anims.generateFrameNumbers(char, { start: 96, end: 100 }), frameRate: 15 });
+            this.anims.create({ key: `${char}_whip_stand`, frames: this.anims.generateFrameNumbers(char, { start: 117, end: 124 }), frameRate: 15 });
+            this.anims.create({ key: `${char}_die`, frames: this.anims.generateFrameNumbers(char, { start: 125, end: 129 }), frameRate: 8, repeat: 0 });
+        });
+
+        player = this.physics.add.sprite(100, 200, activeCharDef.spriteKey);
+        player.setScale(2);
+        player.setCollideWorldBounds(true);
+        player.body.setSize(18, 37);
+        player.body.setOffset(19, 0);
+        this.cameras.main.startFollow(player, true, 0.1, 0.1);
+
+        meleeHitbox = this.add.rectangle(-100, -100, 40, 20, 0xffffff).setAlpha(0);
+        this.physics.add.existing(meleeHitbox);
+        meleeHitbox.body.setAllowGravity(false);
+        playerHealthBar = this.add.graphics().setDepth(10);
+        bossHpBar = this.add.graphics().setScrollFactor(0).setDepth(20);
+
+        this.physics.add.collider(player, platforms);
+        this.physics.add.collider(player, bossWall);
+        this.physics.add.collider(player, arenaRightWall);
+        this.physics.add.collider(enemiesGroup, platforms);
+        this.physics.add.collider(enemiesGroup, bossWall);
+        this.physics.add.collider(enemiesGroup, arenaRightWall);
+        this.physics.add.collider(grenadesGroup, platforms);
+        this.physics.add.collider([player, enemiesGroup, grenadesGroup], conveyorGroup, (entity, conveyor) => {
+            if (entity.body.touching.down && conveyor.body.touching.up) { entity.x += conveyor.beltSpeed; }
+        });
+
+        
+        this.physics.add.overlap(playerProjectiles, enemiesGroup, (projectile, enemy) => {
+            if (enemy && enemy.active && enemy.enemyData && enemy.enemyData.state !== 'dead') {
+                let hitX = projectile.x, hitY = projectile.y;
+                let uType = projectile.ultType || null;
+                let hColor = projectile.hitColor || activeGun.color;
+                let dmg = projectile.dmg || activeGun.damage;
+                let pierce = projectile.pierce || 0.20;
+                projectile.destroy();
+                dealDamageToEnemy(enemy, dmg, pierce, 0);
+                if (uType && typeof triggerUltimateImpactVFX === 'function') {
+                    triggerUltimateImpactVFX(hitX, hitY, uType, enemy);
+                }
+                if (!enemy.enemyData.isBoss && enemy.setTint) {
+                    enemy.setTint(hColor);
+                    currentScene.time.delayedCall(50, () => {
+                        if (enemy.active && !enemy.enemyData.isStunned && enemy.clearTint) enemy.clearTint();
+                    });
+                }
+            }
+        });
+        this.physics.add.overlap(grenadesGroup, enemiesGroup, (nade, enemy) => {
+            if (nade.active && enemy.active && enemy.enemyData.state !== 'dead') explodeGrenade(nade);
+        });
+        this.physics.add.overlap(player, enemyProjectiles, (p, proj) => { proj.destroy(); playerTakeDamage(proj.dmg, proj.x); });
+
+        this.physics.add.overlap(player, bioGroup, () => {
+            if (playerHealth > 0 && !isInvincible) { spawnDamageText(player.x, player.y - 20, 999, true, true); playerTakeDamage(1000, player.x); }
+        });
+        this.physics.add.overlap(enemiesGroup, bioGroup, (enemy) => {
+            if (enemy.active && enemy.enemyData && !enemy.enemyData.isBoss && enemy.enemyData.state !== 'dead') {
+                spawnDamageText(enemy.x, enemy.y - 20, 999, true, false);
+                dealDamageToEnemy(enemy, 9999, 1.0, 0);
+            }
+        });
+
+        // HUD TEXT
+        uiElements.push(this.add.text(10, 10, 'Melee: ', { fontSize: '12px', fill: '#ffffff', backgroundColor: '#000000' })); meleeText = uiElements[uiElements.length - 1];
+        uiElements.push(this.add.text(10, 25, 'Gun: ', { fontSize: '12px', fill: '#ffff00', backgroundColor: '#000000' })); gunText = uiElements[uiElements.length - 1];
+        uiElements.push(this.add.text(10, 40, 'Ammo: ∞', { fontSize: '14px', fill: '#00ffff', fontStyle: 'bold', backgroundColor: '#000000' })); ammoText = uiElements[uiElements.length - 1];
+        uiElements.push(this.add.text(10, 60, 'Nades: ', { fontSize: '14px', fill: '#00ff00', fontStyle: 'bold', backgroundColor: '#000000' })); grenadeText = uiElements[uiElements.length - 1];
+        uiElements.push(this.add.text(400, 20, '1V1 PROVING GROUNDS: 3-CHAR DUEL', { fontSize: '18px', fill: '#ffffff', fontStyle: 'bold', backgroundColor: '#000000' }).setOrigin(0.5)); actionText = uiElements[uiElements.length - 1];
+        uiElements.push(this.add.text(400, 40, 'TEAM: 3 LIVES', { fontSize: '14px', fill: '#00ffff', fontStyle: 'bold', backgroundColor: '#000000' }).setOrigin(0.5)); rosterText = uiElements[uiElements.length - 1];
+        uiElements.push(this.add.text(400, 65, 'SCORE: 0', { fontSize: '22px', fill: '#ffaa00', fontStyle: 'bold', backgroundColor: '#000000' }).setOrigin(0.5)); scoreText = uiElements[uiElements.length - 1];
+        uiElements.push(this.add.text(400, 150, '', { fontSize: '32px', fill: '#ff0000', fontStyle: 'bold', stroke: '#000', strokeThickness: 6 }).setOrigin(0.5).setAlpha(0)); centerMsgText = uiElements[uiElements.length - 1];
+
+        // VIRTUAL LEFT JOYSTICK
+        joyStickLeft = this.plugins.get('rexvirtualjoystickplugin').add(this, {
+            x: 120, y: 300, radius: 75,
+            base: this.add.circle(0, 0, 64, 0x888888).setAlpha(0.35).setDepth(30),
+            thumb: this.add.circle(0, 0, 32, 0x00ffff).setAlpha(0.65).setDepth(31),
+            dir: '8dir', forceMin: 4
+        });
+
+        // ACTION BUTTONS WITH UPDATED SWAP (760, 265) AND DEF (680, 270)
+        const btnFire = this.add.circle(650, 340, 40, 0xff0000).setAlpha(0.65).setInteractive().setDepth(30);
+        uiElements.push(btnFire);
+        uiElements.push(this.add.text(650, 340, 'FIRE', { fontSize: '18px', fill: '#fff', fontStyle: 'bold' }).setOrigin(0.5).setDepth(31));
+        btnFire.on('pointerdown', () => { if (!isPaused) isFiring = true; });
+        btnFire.on('pointerup', () => { isFiring = false; });
+        btnFire.on('pointerout', () => { isFiring = false; });
+
+        const btnJump = this.add.circle(740, 340, 40, 0x00ffff).setAlpha(0.65).setInteractive().setDepth(30);
+        uiElements.push(btnJump);
+        uiElements.push(this.add.text(740, 340, 'JUMP', { fontSize: '16px', fill: '#000', fontStyle: 'bold' }).setOrigin(0.5).setDepth(31));
+        btnJump.on('pointerdown', () => {
+            if (isPaused || isSpawning || playerHealth <= 0) return;
+            if (isAttacking) { isAttacking = false; meleeHitbox.setPosition(-100, -100); }
+            if (isBlocking) { isBlocking = false; player.clearTint(); }
+            if (jumps < 3) { player.body.setVelocityY(-450); jumps++; actionText.setText('Jump: ' + jumps + '/3'); }
+        });
+
+        const btnSwap = this.add.circle(760, 265, 25, 0x8800ff).setAlpha(0.75).setInteractive().setDepth(30);
+        uiElements.push(btnSwap);
+        uiElements.push(this.add.text(760, 265, 'SWAP', { fontSize: '12px', fill: '#fff', fontStyle: 'bold' }).setOrigin(0.5).setDepth(31));
+        btnSwap.on('pointerdown', () => {
+            if (playerHealth <= 0) return;
+            ensureDistinctCharacterGuns(activeCharDef, currentRosterIndex);
+            usingPrimaryGun = !usingPrimaryGun;
+            let nextGun = usingPrimaryGun
+                ? resolveGunFromArmory(activeCharDef.gun1, 'Rifle')
+                : resolveGunFromArmory(activeCharDef.gun2, 'Shotgun');
+            if (nextGun && activeGun && nextGun.name === activeGun.name) {
+                nextGun = (activeGun.name === 'Pump Shotgun') ? resolveGunFromArmory('Rocket', 'Rifle') : resolveGunFromArmory('Shotgun', 'Rifle');
+            }
+            activeGun = nextGun;
+            gunText.setText('Gun: ' + activeGun.name);
+            actionText.setText('EQUIPPED: ' + activeGun.name.toUpperCase());
+        });
+
+        const btnDefend = this.add.circle(680, 270, 25, 0x888888).setAlpha(0.8).setInteractive().setDepth(30);
+        uiElements.push(btnDefend);
+        uiElements.push(this.add.text(680, 270, 'DASH', { fontSize: '14px', fill: '#fff', fontStyle: 'bold' }).setOrigin(0.5).setDepth(31));
+        btnDefend.on('pointerdown', () => {
+            if (isSpawning || playerHealth <= 0) return;
+            isBlocking = false;
+            if (isAttacking) {
+                isAttacking = false;
+                if (typeof attackActiveTimer !== 'undefined' && attackActiveTimer) attackActiveTimer.remove();
+                if (typeof attackRecoveryTimer !== 'undefined' && attackRecoveryTimer) attackRecoveryTimer.remove();
+            }
+            if (typeof joyStickLeft !== 'undefined') {
+                if (joyStickLeft.left) facingDirection = Math.PI;
+                else if (joyStickLeft.right) facingDirection = 0;
+            }
+            if (canDash && !isDashing) {
+                executeDash();
+            }
+        });
+        const releaseBlock = () => { if (isBlocking) { isBlocking = false; player.clearTint(); actionText.setText('Ready'); } };
+        btnDefend.on('pointerup', releaseBlock);
+        btnDefend.on('pointerout', releaseBlock);
+
+        const btnMelee = this.add.circle(620, 270, 25, 0xffaa00).setAlpha(0.65).setInteractive().setDepth(30);
+        uiElements.push(btnMelee);
+        uiElements.push(this.add.text(620, 270, 'HIT', { fontSize: '14px', fill: '#000', fontStyle: 'bold' }).setOrigin(0.5).setDepth(31));
+        btnMelee.on('pointerdown', () => {
+            if (isPaused || isBlocking || isDashing || isSpawning) return;
+            if (!isAttacking) executeAttack(1);
+            else { inputBuffered = true; if (canCancel && comboStep < 3) triggerNextHit(); }
+        });
+
+        const btnToss = this.add.circle(680, 200, 25, 0x00cc00).setAlpha(0.65).setInteractive().setDepth(30);
+        uiElements.push(btnToss);
+        uiElements.push(this.add.text(680, 200, 'TOSS', { fontSize: '14px', fill: '#fff', fontStyle: 'bold' }).setOrigin(0.5).setDepth(31));
+        btnToss.on('pointerdown', tossGrenade);
+
+        const btnHeavy = this.add.circle(620, 190, 25, 0xff3300).setAlpha(0.75).setInteractive().setDepth(30);
+        uiElements.push(btnHeavy);
+        uiElements.push(this.add.text(620, 190, 'HVY', { fontSize: '14px', fill: '#fff', fontStyle: 'bold' }).setOrigin(0.5).setDepth(31));
+        btnHeavy.on('pointerdown', () => {
+            if (!isPaused && !isBlocking && !isDashing && !isAttacking && !isSpawning) executeHeavyAttack();
+        });
+
+        specialButton = this.add.circle(750, 200, 30, 0x555555).setAlpha(0.75).setInteractive().setDepth(30);
+        uiElements.push(specialButton);
+        uiElements.push(this.add.text(750, 200, 'ULT', { fontSize: '16px', fill: '#fff', fontStyle: 'bold' }).setOrigin(0.5).setDepth(31));
+        specialGraphics = this.add.graphics().setDepth(31);
+        uiElements.push(specialGraphics);
+        specialButton.on('pointerdown', () => {
+            if (!isPaused && specialReady && !isAttacking && !isBlocking && !isSpawning) {
+                droneActive = true;
+                actionText.setText('DRONE DEPLOYED!');
+                drone = currentScene.physics.add.sprite(player.x, player.y - 40, 'drone_tex');
+                drone.body.setAllowGravity(false);
+                currentScene.time.delayedCall(10000, () => {
+                    droneActive = false;
+                    if (drone) drone.destroy();
+                    actionText.setText('DRONE OFFLINE');
+                    currentScene.time.delayedCall(1000, () => actionText.setText('Ready'));
+                });
+                specialCharge = 0; specialReady = false;
+                specialButton.setFillStyle(0x555555); specialGraphics.clear();
+            }
+        });
+
+        // PAUSE & ABORT TO ARMORY SUBMENU BUTTON (TOP RIGHT)
+        let pOverlay = null, pTitle = null, pResumeBtn = null, pResumeTxt = null, pAbortBtn = null, pAbortTxt = null;
+        const topPauseBtn = this.add.circle(760, 36, 22, 0x1e293b).setStrokeStyle(2, 0x00ffff).setAlpha(0.9).setInteractive().setScrollFactor(0).setDepth(120);
+        const topPauseTxt = this.add.text(760, 36, '||', { fontSize: '16px', fill: '#00ffff', fontStyle: 'bold' }).setOrigin(0.5).setScrollFactor(0).setDepth(121);
+
+        const togglePauseSubmenu = () => {
+            isPaused = !isPaused;
+            if (isPaused) {
+                this.physics.pause();
+                this.anims.pauseAll();
+                topPauseTxt.setText('►');
+                pOverlay = this.add.rectangle(400, 200, 800, 400, 0x000000, 0.82).setScrollFactor(0).setDepth(110).setInteractive();
+                pTitle = this.add.text(400, 110, 'MISSION PAUSED', { fontSize: '34px', fill: '#00ffff', fontStyle: 'bold', stroke: '#000', strokeThickness: 5 }).setOrigin(0.5).setScrollFactor(0).setDepth(111);
+                pResumeBtn = this.add.rectangle(400, 195, 280, 48, 0x00aa66).setStrokeStyle(2, 0x00ffaa).setScrollFactor(0).setDepth(111).setInteractive();
+                pResumeTxt = this.add.text(400, 195, 'RESUME MISSION', { fontSize: '18px', fill: '#ffffff', fontStyle: 'bold' }).setOrigin(0.5).setScrollFactor(0).setDepth(112);
+                pResumeBtn.on('pointerdown', togglePauseSubmenu);
+
+                pAbortBtn = this.add.rectangle(400, 265, 280, 48, 0xcc2233).setStrokeStyle(2, 0xff6677).setScrollFactor(0).setDepth(111).setInteractive();
+                pAbortTxt = this.add.text(400, 265, 'ABORT TO ARMORY', { fontSize: '18px', fill: '#ffffff', fontStyle: 'bold' }).setOrigin(0.5).setScrollFactor(0).setDepth(112);
+                pAbortBtn.on('pointerdown', () => { window.location.href = 'index.html'; });
+            } else {
+                this.physics.resume();
+                this.anims.resumeAll();
+                topPauseTxt.setText('||');
+                [pOverlay, pTitle, pResumeBtn, pResumeTxt, pAbortBtn, pAbortTxt].forEach(el => { if (el) el.destroy(); });
+            }
+        };
+        topPauseBtn.on('pointerdown', togglePauseSubmenu);
+
+        uiElements.forEach(el => { if (el.setScrollFactor) el.setScrollFactor(0); });
+        joyStickLeft.base.setScrollFactor(0);
+        joyStickLeft.thumb.setScrollFactor(0);
+
+        // --- SUPABASE REALTIME CO-OP SQUAD & LIVE PVP ENGINE ---
+        window.hasLiveHumans = false;
+        const urlParams = new URLSearchParams(window.location.search);
+        const mySquadCode = (urlParams.get('squad') || 'PUBLIC').toUpperCase();
+        const isTeamMode = window.location.pathname.includes('teambattle');
+        const modeChannelName = isTeamMode ? 'vgx_teambattle_' + mySquadCode : (window.location.pathname.includes('pvp1v1') ? 'vgx_pvp1v1' : 'vgx_dropzone');
+        const myNetId = 'op_' + Math.random().toString(36).substring(2, 9);
+        const joinedAtTime = Date.now();
+        let netRoom = null;
+        let remotePlayers = {};
+        let lastNetSend = 0;
+
+        if (window.supabase) {
+            try {
+                const supabaseClient = window.supabase.createClient(
+                    'https://zndgwxlnwftschvwwvob.supabase.co',
+                    'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpuZGd3eGxud2Z0c2Nodnd3dm9iIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODY4MTg1MzksImV4cCI6MjEwMjM5NDUzOX0.jqXapcoBUOyG0TbE8AX0hKQQu6Pl_b-j2Qb-yrf8t6Q'
+                );
+
+                netRoom = supabaseClient.channel(modeChannelName, { config: { broadcast: { self: false } } });
+
+                // 1. Sync Online Players: Assign Teammates vs Opponents & Replace AI Bots
+                netRoom.on('presence', { event: 'sync' }, () => {
+                    const state = netRoom.presenceState();
+                    const allPeers = [];
+                    for (const k in state) {
+                        if (state[k] && state[k][0]) allPeers.push(state[k][0]);
+                    }
+                    allPeers.sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0));
+
+                    const myIndex = allPeers.findIndex(p => p.id === myNetId);
+                    const myTeam = (isTeamMode && myIndex >= 3) ? 'bravo' : 'alpha';
+
+                    const activePeerIds = new Set();
+                    let humanAlliesCount = 0;
+
+                    allPeers.forEach((peer, idx) => {
+                        if (peer.id === myNetId) return;
+                        activePeerIds.add(peer.id);
+                        window.hasLiveHumans = true;
+
+                        // First 3 players in a Squad Channel are Teammates (Team Alpha); players 4-6 are Opponents (Team Bravo)
+                        const peerTeam = (isTeamMode && idx >= 3) ? 'bravo' : 'alpha';
+                        const isTeammate = isTeamMode && (peerTeam === myTeam);
+                        if (isTeammate) humanAlliesCount++;
+
+                        if (!remotePlayers[peer.id]) {
+                            let sKey = peer.spriteKey || 'vanguard';
+                            let rp = currentScene.physics.add.sprite(peer.x || 250, peer.y || 180, sKey);
+                            rp.setScale(2);
+                            rp.body.setSize(18, 37); rp.body.setOffset(19, 0);
+                            rp.body.setCollideWorldBounds(true);
+                            currentScene.physics.add.collider(rp, platforms);
+
+                            let tagColor = isTeammate ? '#00ffff' : '#ff3366';
+                            let tagLabel = isTeammate ? '★ LIVE ALLY' : '⚔ LIVE PLAYER';
+                            let rpTag = currentScene.add.text(rp.x, rp.y - 50, tagLabel, {
+                                fontSize: '10px', fill: tagColor, fontStyle: 'bold', backgroundColor: '#000000'
+                            }).setOrigin(0.5).setDepth(15);
+
+                            let rpBars = currentScene.add.graphics().setDepth(14);
+                            rp.isTeammate = isTeammate;
+                            rp.netTag = rpTag;
+                            rp.enemyData = {
+                                isBoss: false, isLivePlayer: true, peerId: peer.id, spriteKey: sKey,
+                                hp: 160, maxHp: 160, armor: 60, maxArmor: 60, state: 'idle',
+                                canAttack: false, isStunned: true, bars: rpBars
+                            };
+
+                            if (!isTeammate) {
+                                enemiesGroup.add(rp);
+                            }
+                            remotePlayers[peer.id] = rp;
+                            showCenterMessage(isTeammate ? 'LIVE TEAMMATE JOINED SQUAD!' : 'LIVE CHALLENGER ENTERED ARENA!', tagColor);
+                        }
+                    });
+
+                    // If human teammates joined 3v3 Team Battle, stand down AI Ally Bots so squad stays 3v3
+                    if (isTeamMode && window.aiAllyBots) {
+                        while (humanAlliesCount > 0 && window.aiAllyBots.length > (2 - humanAlliesCount) && window.aiAllyBots.length > 0) {
+                            let botObj = window.aiAllyBots.pop();
+                            if (botObj.bar) botObj.bar.destroy();
+                            if (botObj.tag) botObj.tag.destroy();
+                            if (botObj.sprite) botObj.sprite.destroy();
+                        }
+                    }
+
+                    // Clean up disconnected players
+                    for (const pid in remotePlayers) {
+                        if (!activePeerIds.has(pid)) {
+                            if (remotePlayers[pid].netTag) remotePlayers[pid].netTag.destroy();
+                            if (remotePlayers[pid].enemyData && remotePlayers[pid].enemyData.bars) remotePlayers[pid].enemyData.bars.destroy();
+                            remotePlayers[pid].destroy();
+                            delete remotePlayers[pid];
+                        }
+                    }
+                });
+
+                // 2. Receive Live Movement & Animations from Teammates & Opponents
+                netRoom.on('broadcast', { event: 'player_move' }, (msg) => {
+                    const d = msg.payload;
+                    const rp = remotePlayers[d.id];
+                    if (rp && rp.active) {
+                        rp.x = Phaser.Math.Linear(rp.x, d.x, 0.5);
+                        rp.y = Phaser.Math.Linear(rp.y, d.y, 0.5);
+                        rp.setFlipX(d.flipX);
+                        if (d.anim && rp.anims) rp.anims.play(d.anim, true);
+                        if (rp.netTag) rp.netTag.setPosition(rp.x, rp.y - 50);
+                    }
+                });
+
+                // 3. Receive Live Gunshots from Teammates (damages enemies!) & Opponents (damages you!)
+                netRoom.on('broadcast', { event: 'player_shoot' }, (msg) => {
+                    const d = msg.payload;
+                    const rp = remotePlayers[d.id];
+                    if (!rp || !rp.active || !currentScene) return;
+                    let bColor = rp.isTeammate ? 0x00ffff : 0xff3366;
+                    let proj = currentScene.add.rectangle(d.x, d.y, 14, 5, bColor);
+                    currentScene.physics.add.existing(proj);
+                    proj.body.setAllowGravity(false);
+                    currentScene.physics.velocityFromRotation(d.angle, d.speed || 1000, proj.body.velocity);
+                    proj.rotation = d.angle;
+                    if (rp.isTeammate) {
+                        currentScene.physics.add.overlap(proj, enemiesGroup, (b, en) => {
+                            if (en.enemyData && en.enemyData.state !== 'dead') {
+                                b.destroy();
+                                dealDamageToEnemy(en, d.dmg || 15, 0.25, 0);
+                            }
+                        });
+                    } else {
+                        proj.dmg = d.dmg || 14;
+                        enemyProjectiles.add(proj);
+                        proj.body.setAllowGravity(false);
+                        currentScene.physics.velocityFromRotation(d.angle, d.speed || 1000, proj.body.velocity);
+                    }
+                    currentScene.time.delayedCall(1200, () => { if (proj.active) proj.destroy(); });
+                });
+
+                netRoom.subscribe(async (status) => {
+                    if (status === 'SUBSCRIBED') {
+                        await netRoom.track({
+                            id: myNetId, x: player.x, y: player.y,
+                            spriteKey: activeCharDef.spriteKey, squadCode: mySquadCode, joinedAt: joinedAtTime
+                        });
+                    }
+                });
+
+                // Broadcast our position every 65ms and hook shootGun to broadcast live shots
+                currentScene.events.on('update', () => {
+                    if (!netRoom || playerHealth <= 0 || isPaused) return;
+                    if (currentScene.time.now > lastNetSend + 65) {
+                        lastNetSend = currentScene.time.now;
+                        let curAnim = (player.anims && player.anims.currentAnim) ? player.anims.currentAnim.key : (activeCharDef.spriteKey + '_unarmed_idle');
+                        netRoom.send({
+                            type: 'broadcast', event: 'player_move',
+                            payload: { id: myNetId, x: Math.round(player.x), y: Math.round(player.y), flipX: player.flipX, anim: curAnim }
+                        });
+                    }
+                });
+
+                const origShootGun = shootGun;
+                shootGun = function(baseAngle) {
+                    origShootGun(baseAngle);
+                    if (netRoom && window.hasLiveHumans) {
+                        netRoom.send({
+                            type: 'broadcast', event: 'player_shoot',
+                            payload: { id: myNetId, x: Math.round(player.x), y: Math.round(player.y), angle: baseAngle, speed: activeGun.speed, dmg: activeGun.damage }
+                        });
+                    }
+                };
+            } catch (err) {
+                console.warn('Supabase Realtime offline, running AI Bot-Fill mode:', err);
+            }
+        }
+    
+
+        
+        
+        
+        // --- OPERATOR CALLSIGN HUD & CHARACTER NAMEPLATE ---
+        let opCallsign = (localStorage.getItem('nt_username') || 'VANGUARD_OP').toUpperCase();
+        let operatorHudText = currentScene.add.text(10, 78, 'OP: ' + opCallsign, {
+            fontSize: '13px', fill: '#00ffcc', fontStyle: 'bold', backgroundColor: '#000000'
+        }).setScrollFactor(0).setDepth(30);
+        uiElements.push(operatorHudText);
+
+        let playerCallsignTag = currentScene.add.text(player.x, player.y - 52, opCallsign, {
+            fontSize: '11px', fill: '#00ffcc', fontStyle: 'bold', stroke: '#000000', strokeThickness: 3
+        }).setOrigin(0.5).setDepth(15);
+
+        currentScene.events.on('update', () => {
+            if (player && player.active && playerCallsignTag && playerCallsignTag.active) {
+                playerCallsignTag.setPosition(player.x, player.y - 52);
+                playerCallsignTag.setVisible(playerHealth > 0 && !isSpawning);
+            }
+        });
+
+        applyCharacterLoadout();
+        // --- 1V1 PROVING GROUNDS: 3-STOCK RIVAL SQUAD DUEL ---
+        enemiesGroup.clear(true, true);
+        platforms.clear(true, true);
+        conveyorGroup.clear(true, true);
+        conveyorBelts = [];
+        bossActive = false;
+        if (boss) boss.destroy();
+
+        this.physics.world.setBounds(0, 0, 1200, 400);
+        this.cameras.main.setBounds(0, 0, 1200, 400);
+
+        // Clean 32px native height platforms with aligned hitboxes
+        const pFloor = this.add.tileSprite(600, 368, 1200, 32, 'floorTile');
+        const pLeft  = this.add.tileSprite(320, 255, 192, 32, 'floorTile');
+        const pMid   = this.add.tileSprite(600, 175, 224, 32, 'floorTile');
+        const pRight = this.add.tileSprite(880, 255, 192, 32, 'floorTile');
+        [pFloor, pLeft, pMid, pRight].forEach(p => {
+            platforms.add(p);
+            p.body.y += 10;
+        });
+
+        const rivalSquad = [
+            { name: 'RIVAL VANGUARD (BOT)', key: 'vanguard', tint: 0xff3366, hp: 260, armor: 100 },
+            { name: 'RIVAL RECON (BOT)',    key: 'recon',    tint: 0xffaa00, hp: 220, armor: 80  },
+            { name: 'RIVAL HEAVY (BOT)',    key: 'heavy',    tint: 0xaa00ff, hp: 320, armor: 140 }
+        ];
+        let rivalIdx = 0;
+
+        const deployRival = (idx) => {
+            let rDef = rivalSquad[idx];
+            let rival = currentScene.physics.add.sprite(Math.min(1050, player.x + 360), 140, rDef.key);
+            rival.setScale(2).setTint(rDef.tint);
+            rival.body.setSize(18, 37);
+            rival.body.setOffset(19, 0);
+            rival.body.setCollideWorldBounds(true);
+            let hitbox = currentScene.add.rectangle(-100, -100, 32, 32, 0xffffff).setAlpha(0);
+            currentScene.physics.add.existing(hitbox);
+            hitbox.body.setAllowGravity(false);
+            let barGraphics = currentScene.add.graphics().setDepth(12);
+            rival.enemyData = {
+                isBoss: false, spriteKey: rDef.key, hp: rDef.hp, maxHp: rDef.hp,
+                armor: rDef.armor, maxArmor: rDef.armor, state: 'idle',
+                canAttack: true, isStunned: false, hitbox: hitbox, bars: barGraphics, hasJumped: false
+            };
+            enemiesGroup.add(rival);
+            showCenterMessage(rDef.name + ' DROPS IN! (' + (3 - idx) + ' RIVAL LIVES)', '#ff3366');
+
+            let watchRival = currentScene.time.addEvent({
+                delay: 200, loop: true,
+                callback: () => {
+                    if (rival.enemyData.hp <= 0 && !rival.enemyData.counted) {
+                        rival.enemyData.counted = true;
+                        watchRival.remove();
+                        rivalIdx++;
+                        if (rivalIdx < rivalSquad.length) {
+                            currentScene.time.delayedCall(1200, () => deployRival(rivalIdx));
+                        } else {
+                            showCenterMessage('RIVAL SQUAD ELIMINATED! +750 CR', '#00ff88');
+                            currentScene.time.delayedCall(2500, () => {
+                                window.location.href = 'debrief.html?status=win&mode=pvp1v1&score=' + (score + 2500);
+                            });
+                        }
+                    }
+                }
+            });
+        };
+        deployRival(0);
+        
+    }
+
+    function createConveyor(centerX, y, width, speed) {
+        let conveyor = currentScene.add.tileSprite(centerX, y, width, 32, 'floorTile');
+        conveyor.setTint(0x88ccff);
+        currentScene.physics.add.existing(conveyor, true);
+        conveyor.beltSpeed = speed;
+        conveyorGroup.add(conveyor);
+        conveyorBelts.push(conveyor);
+    }
+
+    function createBioVat(startX, endX) {
+        let width = endX - startX;
+        let centerX = startX + (width / 2);
+        let pool = currentScene.add.rectangle(centerX, 405, width, 100, 0x000000, 0);
+        currentScene.physics.add.existing(pool, true);
+        bioGroup.add(pool);
+        let g = currentScene.add.graphics().setDepth(5);
+        bioGraphicLayers.push({ graphics: g, startX: startX, width: width });
+        let sparkCount = Math.max(3, Math.floor(width / 50));
+        for (let i = 0; i < sparkCount; i++) {
+            let ventX = startX + 25 + (i * ((width - 50) / (sparkCount - 1)));
+            currentScene.time.addEvent({
+                delay: Phaser.Math.Between(150, 400), loop: true,
+                callback: () => {
+                    if (isPaused) return;
+                    let sx = ventX + Phaser.Math.Between(-20, 20);
+                    let spark = currentScene.add.circle(sx, 390, Phaser.Math.Between(1, 3), 0x00ffff, 1).setDepth(6);
+                    currentScene.tweens.add({ targets: spark, y: 350 + Phaser.Math.Between(-30, 10), x: sx + Phaser.Math.Between(-15, 15), alpha: 0, duration: Phaser.Math.Between(400, 700), onComplete: () => spark.destroy() });
+                }
+            });
+        }
+    }
+
+    function playAnim(animSuffix) { player.anims.play(`${activeCharDef.spriteKey}_${animSuffix}`, true); }
+    function showCenterMessage(text, color) { centerMsgText.setText(text); centerMsgText.setFill(color); centerMsgText.setAlpha(1); currentScene.tweens.add({ targets: centerMsgText, alpha: 0, delay: 2000, duration: 1000 }); }
+
+    function spawnEnemyAt(x, y) {
+        let enemy = currentScene.physics.add.sprite(x, y, 'grunt');
+        enemy.setScale(2);
+        enemy.body.setSize(18, 37);
+        enemy.body.setOffset(19, 0);
+        enemy.body.setCollideWorldBounds(true);
+        let hitbox = currentScene.add.rectangle(-100, -100, 30, 30, 0xffffff).setAlpha(0);
+        currentScene.physics.add.existing(hitbox);
+        hitbox.body.setAllowGravity(false);
+        let barGraphics = currentScene.add.graphics().setDepth(10);
+        enemy.enemyData = { isBoss: false, hp: 60, maxHp: 60, armor: 20, maxArmor: 20, state: 'idle', canAttack: true, isStunned: false, hitbox: hitbox, bars: barGraphics, hasJumped: false };
+        enemiesGroup.add(enemy);
+    }
+
+    
+    // --- WEAPON KEY RESOLVER & 3RD CHARACTER DUPLICATE-SLOT GUARD ---
+    function resolveGunFromArmory(key, fallbackKey) {
+        if (key && gunArmory[key]) return gunArmory[key];
+        if (key) {
+            let noUnderscore = key.replace(/_/g, '');
+            if (gunArmory[noUnderscore]) return gunArmory[noUnderscore];
+            let withSpace = key.replace(/_/g, ' ');
+            if (gunArmory[withSpace]) return gunArmory[withSpace];
+            let lower = key.toLowerCase();
+            for (let k in gunArmory) {
+                if (k.toLowerCase() === lower || gunArmory[k].name.toLowerCase() === lower.replace(/_/g, ' ')) {
+                    return gunArmory[k];
+                }
+            }
+        }
+        return gunArmory[fallbackKey] || gunArmory['Shotgun'] || gunArmory['Rifle'];
+    }
+
+    function ensureDistinctCharacterGuns(charDef, rosterIdx) {
+        if (!charDef) return;
+        if (!charDef.gun1) charDef.gun1 = (rosterIdx === 2) ? 'Shotgun' : 'Rifle';
+        if (!charDef.gun2 || charDef.gun2 === 'locked') {
+            charDef.gun2 = (rosterIdx === 2 || charDef.spriteKey === 'heavy') ? 'Rocket' : ((rosterIdx === 1 || charDef.spriteKey === 'recon') ? 'Sniper' : 'Shotgun');
+        }
+        let g1 = resolveGunFromArmory(charDef.gun1, 'Rifle');
+        let g2 = resolveGunFromArmory(charDef.gun2, 'Shotgun');
+        if (g1 && g2 && g1.name === g2.name) {
+            if (charDef.spriteKey === 'heavy' || rosterIdx === 2) {
+                charDef.gun2 = (g1.name === 'RPG Launcher') ? 'Rifle' : 'Rocket';
+            } else if (charDef.spriteKey === 'recon' || rosterIdx === 1) {
+                charDef.gun2 = (g1.name === 'Heavy Sniper') ? 'Shotgun' : 'Sniper';
+            } else {
+                charDef.gun2 = (g1.name === 'Pump Shotgun') ? 'Rifle' : 'Shotgun';
+            }
+        }
+    }
+
+    function applyCharacterLoadout() {
+        if (currentRosterIndex >= playerRoster.length) currentRosterIndex = playerRoster.length - 1;
+        activeCharDef = playerRoster[currentRosterIndex] || playerRoster[0];
+
+        // Public Economy Lock Guard: prevent using locked APEX firearms or ULT drones unless unlocked or in Founder mode
+        if (localStorage.getItem('nt_economy_mode') !== 'founder') {
+            let uItems = [];
+            try { uItems = JSON.parse(localStorage.getItem('nt_unlocked_items') || '[]'); } catch (e) {}
+            const lockedApex = ['Plasma_Devastator', 'PlasmaDevastator', 'plasma_devastator', 'Singularity_Cannon', 'SingularityCannon', 'singularity_cannon', 'Arc_Lightning_Projector', 'ArcLightningProjector', 'arc_lightning_projector'];
+            if (activeCharDef && lockedApex.includes(activeCharDef.gun2) && !uItems.includes(activeCharDef.gun2)) {
+                activeCharDef.gun2 = (activeCharDef.spriteKey === 'heavy') ? 'Rocket' : ((activeCharDef.spriteKey === 'recon') ? 'Sniper' : 'Shotgun');
+            }
+            if (activeCharDef && (activeCharDef.ultUnit === 'ult_pyro' || activeCharDef.ultUnit === 'ult_tesla') && !uItems.includes(activeCharDef.ultUnit)) {
+                activeCharDef.ultUnit = 'drone_laser';
+                localStorage.setItem('nt_ult_unit', 'drone_laser');
+            }
+        }
+
+        ensureDistinctCharacterGuns(activeCharDef, currentRosterIndex);
+        player.clearTint();
+        player.setTexture(activeCharDef.spriteKey);
+        currentWeaponIndex = weaponKeys.indexOf(activeCharDef.melee);
+        activeWeapon = weaponArmory[activeCharDef.melee] || weaponArmory['Knife'];
+        usingPrimaryGun = true;
+        activeGun = resolveGunFromArmory(activeCharDef.gun1, 'Rifle');
+        playerHealth = typeof maxPlayerHealth !== 'undefined' ? maxPlayerHealth : 100;
+        currentOrdnanceAmmo = activeOrdnance.maxAmmo;
+        isSpawning = false;
+        isAttacking = false;
+        isBlocking = false;
+        isDashing = false;
+        canDash = true;
+        meleeText.setText('Melee: ' + activeWeapon.name);
+        gunText.setText('Gun: ' + activeGun.name);
+        rosterText.setText('TEAM: ' + (playerRoster.length - currentRosterIndex) + ' LIVES');
+        actionText.setText(activeCharDef.name + ' DROPS IN!');
+        updateUI();
+    }
+
+    function spawnNextCharacter() {
+        if (currentRosterIndex >= 3) return;
+        isSpawning = true; isInvincible = true;
+        player.x = currentScene.cameras.main.scrollX + 100;
+        player.y = -50;
+        player.body.setVelocityY(800);
+        applyCharacterLoadout();
+        player.setAlpha(0.5);
+        currentScene.time.delayedCall(1500, () => { isInvincible = false; player.setAlpha(1); actionText.setText('Ready'); });
+    }
+
+    function spawnDamageText(x, y, amount, isCritical = false, isPlayerHit = false) {
+        let textContent = amount >= 900 ? "BIO-BURN!" : Math.round(amount).toString();
+        if (isNaN(amount)) textContent = amount;
+        let floatText = currentScene.add.text(x, y, textContent, { fontSize: isCritical ? '36px' : '22px', fill: isPlayerHit ? '#ff3300' : '#00ffff', fontStyle: 'bold', stroke: '#000000', strokeThickness: 5 }).setOrigin(0.5).setDepth(25);
+        currentScene.tweens.add({ targets: floatText, x: floatText.x + Phaser.Math.Between(-25, 25), y: floatText.y - 60, alpha: 0, duration: 900, ease: 'Cubic.easeOut', onComplete: () => floatText.destroy() });
+    }
+
+    
+
+    function drawWhipFX(isHeavy) {
+        let slashGraphic = currentScene.add.graphics();
+        slashGraphic.lineStyle(isHeavy ? 10 : 4, activeWeapon.color, 1);
+        slashGraphic.beginPath();
+        let whipLength = (facingDirection === 0) ? activeWeapon.reach : -activeWeapon.reach;
+        let startY = player.y - 5;
+        slashGraphic.moveTo(player.x, startY);
+        slashGraphic.lineTo(player.x + whipLength * 0.4, startY - 15);
+        slashGraphic.lineTo(player.x + whipLength * 0.8, startY + 10);
+        slashGraphic.lineTo(player.x + whipLength, startY);
+        slashGraphic.strokePath();
+        let crack = currentScene.add.circle(player.x + whipLength, startY, isHeavy ? 25 : 12, 0xffffff, 0.9);
+        currentScene.tweens.add({ targets: crack, scale: 1.5, alpha: 0, duration: 150, onComplete: () => crack.destroy() });
+        currentScene.tweens.add({ targets: slashGraphic, alpha: 0, duration: 150, onComplete: () => slashGraphic.destroy() });
+    }
+
+    function executeHeavyAttack() {
+        isAttacking = true; inputBuffered = false; canCancel = false;
+        if (attackRecoveryTimer) attackRecoveryTimer.remove();
+        if (attackActiveTimer) attackActiveTimer.remove();
+        actionText.setText('WINDUP: ' + activeWeapon.name + '!');
+        if (activeWeapon.name === 'Energy Whip') playAnim('whip_stand'); else playAnim('punch_right');
+        currentScene.time.delayedCall(activeWeapon.speed * 1.5, () => {
+            actionText.setText('HEAVY STRIKE!');
+            let currentReach = activeWeapon.reach * 1.5;
+            meleeHitbox.width = currentReach; meleeHitbox.height = 40; meleeHitbox.setAlpha(0);
+            let reachX = facingDirection === 0 ? (currentReach / 2 + 15) : -(currentReach / 2 + 15);
+            meleeHitbox.setPosition(player.x + reachX, player.y); meleeHitbox.rotation = facingDirection;
+            if (activeWeapon.name === 'Energy Whip') drawWhipFX(true);
+            else {
+                let slashGraphic = currentScene.add.graphics();
+                slashGraphic.lineStyle(10, activeWeapon.color, 1); slashGraphic.beginPath();
+                slashGraphic.arc(player.x, player.y, 50, Phaser.Math.DegToRad(facingDirection === 0 ? -90 : 270), Phaser.Math.DegToRad(90), false);
+                slashGraphic.strokePath();
+                currentScene.tweens.add({ targets: slashGraphic, alpha: 0, duration: 300, onComplete: () => slashGraphic.destroy() });
+            }
+            enemiesGroup.getChildren().forEach(enemy => {
+                if (Phaser.Geom.Intersects.RectangleToRectangle(meleeHitbox.getBounds(), enemy.getBounds()) && enemy.enemyData.state !== 'dead') {
+                    let heavyStun = activeWeapon.stun > 0 ? activeWeapon.stun * 2 : 0.5;
+                    dealDamageToEnemy(enemy, activeWeapon.damage * 2.5, activeWeapon.pierce, heavyStun);
+                    if (!enemy.enemyData.isBoss) {
+                        enemy.setTint(activeWeapon.color);
+                        currentScene.time.delayedCall(100, () => { if (enemy.active && !enemy.enemyData.isStunned) enemy.clearTint(); });
+                        enemy.body.setVelocityX(facingDirection === 0 ? 300 : -300);
+                    }
+                }
+            });
+            attackActiveTimer = currentScene.time.delayedCall(activeWeapon.speed, () => {
+                meleeHitbox.setPosition(-100, -100);
+                attackRecoveryTimer = currentScene.time.delayedCall(activeWeapon.speed * 2.5, () => { isAttacking = false; playAnim('unarmed_idle'); actionText.setText('Ready'); });
+            });
+        });
+    }
+
+    function executeAttack(step) {
+        isAttacking = true; comboStep = step; inputBuffered = false; canCancel = false;
+        if (attackRecoveryTimer) attackRecoveryTimer.remove();
+        if (attackActiveTimer) attackActiveTimer.remove();
+        if (activeWeapon.name === 'Energy Whip') playAnim('whip_stand'); else if (step === 1) playAnim('punch_right'); else playAnim('punch_left');
+        let currentReach = step === 3 ? activeWeapon.reach * 1.5 : activeWeapon.reach;
+        meleeHitbox.width = currentReach; meleeHitbox.height = step === 3 ? 40 : 20; meleeHitbox.setAlpha(0);
+        let reachX = facingDirection === 0 ? (currentReach / 2 + 15) : -(currentReach / 2 + 15);
+        meleeHitbox.setPosition(player.x + reachX, player.y); meleeHitbox.rotation = facingDirection;
+        currentScene.time.delayedCall(activeWeapon.speed * 0.5, () => {
+            if (activeWeapon.name === 'Energy Whip') drawWhipFX(false);
+            else {
+                let slashGraphic = currentScene.add.graphics();
+                slashGraphic.lineStyle(6, activeWeapon.color, 1); slashGraphic.beginPath();
+                slashGraphic.arc(player.x, player.y, 30, Phaser.Math.DegToRad(facingDirection === 0 ? -45 : 225), Phaser.Math.DegToRad(facingDirection === 0 ? 45 : 135), false);
+                slashGraphic.strokePath();
+                currentScene.tweens.add({ targets: slashGraphic, alpha: 0, duration: 200, onComplete: () => slashGraphic.destroy() });
+            }
+            enemiesGroup.getChildren().forEach(enemy => {
+                if (Phaser.Geom.Intersects.RectangleToRectangle(meleeHitbox.getBounds(), enemy.getBounds()) && enemy.enemyData.state !== 'dead') {
+                    dealDamageToEnemy(enemy, activeWeapon.damage * (step === 3 ? 2 : 1), activeWeapon.pierce, activeWeapon.stun);
+                    if (!enemy.enemyData.isBoss) {
+                        enemy.setTint(activeWeapon.color);
+                        currentScene.time.delayedCall(100, () => { if (enemy.active && !enemy.enemyData.isStunned) enemy.clearTint(); });
+                        if (step === 3) enemy.body.setVelocityX(facingDirection === 0 ? 150 : -150);
+                    }
+                }
+            });
+        });
+        attackActiveTimer = currentScene.time.delayedCall(activeWeapon.speed, () => {
+            meleeHitbox.setPosition(-100, -100); canCancel = true;
+            if (inputBuffered && step < 3) triggerNextHit();
+            else {
+                attackRecoveryTimer = currentScene.time.delayedCall(activeWeapon.speed * (step === 3 ? 2.5 : 1.5), () => {
+                    isAttacking = false; comboStep = 0; inputBuffered = false; canCancel = false; playAnim('unarmed_idle');
+                });
+            }
+        });
+    }
+    function triggerNextHit() { if (comboStep < 3) executeAttack(comboStep + 1); }
+
+    function executeDash() {
+        isDashing = true; canDash = false; isInvincible = true; isBlocking = false;
+        if (typeof actionText !== 'undefined' && actionText) actionText.setText('DASH!');
+        player.setAlpha(0.55); player.setTint(0x00ffff);
+        let dashDir = (facingDirection === 0) ? 1 : -1;
+        if (typeof joyStickLeft !== 'undefined') {
+            if (joyStickLeft.left) { dashDir = -1; facingDirection = Math.PI; }
+            else if (joyStickLeft.right) { dashDir = 1; facingDirection = 0; }
+        }
+        player.setFlipX(dashDir === -1);
+        player.body.setVelocityY(0);
+        player.body.setVelocityX(750 * dashDir);
+        let ghost = currentScene.add.rectangle(player.x, player.y, 28, 48, 0x00ffff, 0.45).setDepth(9);
+        currentScene.tweens.add({ targets: ghost, alpha: 0, scaleX: 1.5, duration: 220, onComplete: () => ghost.destroy() });
+        currentScene.time.delayedCall(240, () => {
+            isDashing = false; isInvincible = false;
+            if (player && player.active) { player.setAlpha(1); player.clearTint(); }
+            if (typeof actionText !== 'undefined' && actionText && playerHealth > 0) actionText.setText('Ready');
+        });
+        currentScene.time.delayedCall(750, () => { canDash = true; });
+    }
+
+    function playerTakeDamage(incomingDmg, attackXLocation) {
+        if (isInvincible || playerHealth <= 0) return;
+        let finalDmg = incomingDmg;
+        if (isBlocking) {
+            let playerFacingRight = (facingDirection === 0), attackFromRight = (attackXLocation > player.x);
+            if ((playerFacingRight && attackFromRight) || (!playerFacingRight && !attackFromRight)) finalDmg *= 0.2;
+        }
+        player.setTint(0xff0000);
+        currentScene.time.delayedCall(150, () => { if (!isBlocking && !isAttacking && !isDashing) player.clearTint(); });
+        playerHealth -= finalDmg;
+        spawnDamageText(player.x, player.y - 30, finalDmg, finalDmg >= 30, true);
+        if (playerHealth <= 0) {
+            playerHealth = 0; currentRosterIndex++;
+            if (currentRosterIndex < playerRoster.length) spawnNextCharacter();
+            else {
+                player.setAlpha(0);
+                actionText.setText('TEAM WIPED! Redirecting...');
+                rosterText.setText('TEAM: 0 LIVES');
+                currentScene.time.delayedCall(3000, () => { window.location.href = `debrief.html?status=lose&mode=pvp1v1&score=${score}`; });
+            }
+        }
+    }
+
+    function tossGrenade() {
+        if (isPaused || currentOrdnanceAmmo <= 0 || isAttacking || isBlocking || isDashing || isSpawning || currentScene.time.now < lastTossedTime + activeOrdnance.cooldown) return;
+        currentOrdnanceAmmo--; updateUI(); lastTossedTime = currentScene.time.now; actionText.setText("TOSS!");
+        let nade = currentScene.add.circle(player.x + (facingDirection === 0 ? 15 : -15), player.y - 10, 6, activeOrdnance.color);
+        currentScene.physics.add.existing(nade); nade.body.setBounce(0.2); nade.body.setDrag(350, 0); nade.body.setCollideWorldBounds(true);
+        grenadesGroup.add(nade);
+        let throwX = (facingDirection === 0) ? 280 : -280;
+        nade.body.setVelocity(throwX, -260);
+        currentScene.time.delayedCall(activeOrdnance.fuse, () => { if (nade && nade.active) explodeGrenade(nade); });
+    }
+
+    function explodeGrenade(nade) {
+        if (!nade || !nade.active) return;
+        let exX = nade.x, exY = nade.y; nade.destroy();
+        let blastVisual = currentScene.add.circle(exX, exY, activeOrdnance.radius, 0xff7700, 0.8).setDepth(20);
+        currentScene.tweens.add({ targets: blastVisual, scale: 1.2, alpha: 0, duration: 250, onComplete: () => blastVisual.destroy() });
+        enemiesGroup.getChildren().forEach(enemy => {
+            if (enemy.active && enemy.enemyData.state !== 'dead') {
+                if (Phaser.Math.Distance.Between(exX, exY, enemy.x, enemy.y) <= activeOrdnance.radius || (enemy.enemyData.isBoss && Phaser.Math.Distance.Between(exX, exY, boss.x, boss.y) < 180)) {
+                    dealDamageToEnemy(enemy, activeOrdnance.damage, 0.6, 0.4);
+                }
+            }
+        });
+    }
+
+    function updateUI() {
+        grenadeText.setText(`Nades: ${currentOrdnanceAmmo} / ${activeOrdnance.maxAmmo}`);
+        grenadeText.setFill(currentOrdnanceAmmo === 0 ? '#ff0000' : '#00ff00');
+    }
+
+    
+
+    function shootGun(baseAngle) {
+        let uType = activeGun.ultType || null;
+        if (!uType && activeGun.name) {
+            let n = activeGun.name.toLowerCase();
+            if (n.includes('plasma devastator')) uType = 'plasma';
+            else if (n.includes('singularity')) uType = 'singularity';
+            else if (n.includes('arc')) uType = 'arc';
+        }
+
+        for (let i = 0; i < activeGun.count; i++) {
+            let spreadStep = (uType === 'arc') ? 0.08 : 0.15;
+            let currentAngle = baseAngle + (i - Math.floor(activeGun.count / 2)) * spreadStep;
+            let bullet;
+
+            if (uType === 'plasma') {
+                // Heavy Crimson-Gold Plasma Bolt (22x8 glowing warhead)
+                bullet = currentScene.add.rectangle(player.x, player.y, 22, 8, 0xff4500).setDepth(14);
+                bullet.setStrokeStyle(2, 0xffdd00, 1);
+            } else if (uType === 'singularity') {
+                // Gravitational Black-Hole Orb (dark void core + vibrant purple event horizon ring)
+                bullet = currentScene.add.circle(player.x, player.y, 11, 0x15002b).setDepth(14);
+                bullet.setStrokeStyle(3, 0xaa00ff, 1);
+            } else if (uType === 'arc') {
+                // High-Velocity Electric Arc Beam (26x4 bright electric cyan-white bolt)
+                bullet = currentScene.add.rectangle(player.x, player.y, 26, 4, 0x00ffff).setDepth(14);
+                bullet.setStrokeStyle(1, 0xffffff, 1);
+            } else {
+                // Standard Firearm Bullet (12x4 in weapon's signature color)
+                bullet = currentScene.add.rectangle(player.x, player.y, 12, 4, activeGun.color).setDepth(14);
+            }
+
+            currentScene.physics.add.existing(bullet);
+            if (typeof playerProjectiles !== "undefined" && playerProjectiles) playerProjectiles.add(bullet);
+            bullet.body.setAllowGravity(false);
+
+            currentScene.physics.velocityFromRotation(currentAngle, activeGun.speed, bullet.body.velocity);
+            bullet.rotation = currentAngle;
+
+            bullet.dmg = activeGun.damage;
+            bullet.pierce = uType ? 0.55 : 0.20;
+            bullet.hitColor = activeGun.color;
+            bullet.ultType = uType;
+
+            // Live In-Flight Trail VFX for Apex Weapons so their bullets look unmistakably exotic in flight
+            if (uType) {
+                let trailEvent = currentScene.time.addEvent({
+                    delay: 45,
+                    loop: true,
+                    callback: () => {
+                        if (!bullet || !bullet.active) { trailEvent.remove(); return; }
+                        if (uType === 'plasma') {
+                            let ember = currentScene.add.circle(bullet.x, bullet.y, 5, 0xffaa00, 0.8).setDepth(13);
+                            currentScene.tweens.add({ targets: ember, scale: 0.2, alpha: 0, duration: 160, onComplete: () => ember.destroy() });
+                        } else if (uType === 'singularity') {
+                            let ring = currentScene.add.circle(bullet.x, bullet.y, 13, 0xaa00ff, 0.45).setDepth(13);
+                            currentScene.tweens.add({ targets: ring, scale: 0.3, alpha: 0, duration: 200, onComplete: () => ring.destroy() });
+                        } else if (uType === 'arc') {
+                            let spark = currentScene.add.rectangle(bullet.x, bullet.y + Phaser.Math.Between(-5, 5), 10, 2, 0xffffff, 0.9).setDepth(13);
+                            currentScene.tweens.add({ targets: spark, alpha: 0, duration: 110, onComplete: () => spark.destroy() });
+                        }
+                    }
+                });
+            }
+
+            currentScene.time.delayedCall(activeGun.lifespan, () => { if (bullet.active) bullet.destroy(); });
+        }
+    }
+
+    function triggerEnemyDeath(enemy) {
+        enemy.enemyData.state = 'dead'; enemy.body.enable = false;
+        if (enemy.enemyData.bars) enemy.enemyData.bars.destroy();
+        if (enemy.enemyData.hitbox) enemy.enemyData.hitbox.destroy();
+        enemy.anims.play((enemy.enemyData.spriteKey || 'grunt') + '_die', true);
+        currentScene.tweens.add({ targets: enemy, alpha: 0, delay: 1500, duration: 1000, onComplete: () => enemy.destroy() });
+    }
+
+    function triggerBossDefeat(bossEnemy) {
+        bossDefeated = true;
+        bossEnemy.enemyData.state = 'dead';
+        bossEnemy.body.setVelocity(0, 0);
+        bossEnemy.body.setAllowGravity(false);
+        bossEnemy.anims.play('boss_anim_hurt', true);
+
+        currentScene.cameras.main.shake(2200, 0.03);
+        currentScene.cameras.main.flash(300, 255, 255, 255);
+
+        for (let i = 0; i < 20; i++) {
+            currentScene.time.delayedCall(i * 120, () => {
+                if (!bossEnemy || !bossEnemy.active) return;
+                let exX = bossEnemy.x + Phaser.Math.Between(-60, 60);
+                let exY = bossEnemy.y + Phaser.Math.Between(-80, 80);
+                let blastColor = (i % 2 === 0) ? 0x00ffff : 0xffa500;
+                let blast = currentScene.add.circle(exX, exY, Phaser.Math.Between(40, 80), blastColor, 0.9).setDepth(25);
+                currentScene.tweens.add({ targets: blast, scale: 2.0, alpha: 0, duration: 400, onComplete: () => blast.destroy() });
+            });
+        }
+
+        currentScene.time.delayedCall(2500, () => {
+            currentScene.cameras.main.flash(600, 0, 255, 255);
+            bossWall.body.checkCollision.none = true;
+            bossWall.setAlpha(0);
+            bossEnemy.setAlpha(0);
+            showCenterMessage("PROTOTYPE DESTROYED! +1000 CR", '#00ffff');
+        });
+        currentScene.time.delayedCall(4200, () => {
+            window.location.href = `debrief.html?status=win&level=4&score=${score}`;
+        });
+    }
+
+    function dealDamageToEnemy(enemy, dmg, piercePercent, stunDuration) {
+        if (!enemy.active || enemy.enemyData.state === 'dead') return;
+        let data = enemy.enemyData;
+        let piercingDmg = dmg * piercePercent, standardDmg = dmg - piercingDmg;
+        if (data.armor > 0) { data.armor -= standardDmg; if (data.armor < 0) { data.hp += data.armor; data.armor = 0; } }
+        else { data.hp -= standardDmg; }
+        data.hp -= piercingDmg;
+        let dmgX = enemy.x + (data.isBoss ? Phaser.Math.Between(-30, 30) : Phaser.Math.Between(-10, 10));
+        spawnDamageText(dmgX, enemy.y + (data.isBoss ? Phaser.Math.Between(-60, 20) : -30), Math.round(dmg), dmg >= 40, false);
+        if (data.isBoss) {
+            enemy.setTint(0xff0000);
+            currentScene.time.delayedCall(80, () => { if (enemy.active && !bossDefeated) enemy.clearTint(); });
+        } else if (stunDuration > 0) {
+            data.isStunned = true; data.state = 'stunned'; enemy.setTint(0x00ffff);
+            currentScene.time.delayedCall(stunDuration * 1000, () => { if (enemy.active && data.state !== 'dead') { data.isStunned = false; data.state = 'idle'; enemy.clearTint(); } });
+        }
+        if (data.hp <= 0) {
+            score += data.isBoss ? 5000 : 100;
+            scoreText.setText('SCORE: ' + score);
+            if (data.isBoss) triggerBossDefeat(enemy); else triggerEnemyDeath(enemy);
+        }
+    }
+
+    function drawFloatingBars() {
+        playerHealthBar.clear();
+        if (playerHealth > 0 && !isSpawning) {
+            playerHealthBar.fillStyle(0x333333, 1).fillRect(player.x - 20, player.y - 40, 40, 5);
+            playerHealthBar.fillStyle(0x00ff00, 1).fillRect(player.x - 20, player.y - 40, 40 * (playerHealth / 100), 5);
+        }
+        bossHpBar.clear();
+        if (bossActive && boss && boss.active && !bossDefeated) {
+            bossHpBar.fillStyle(0x222222, 0.9).fillRect(200, 88, 400, 18);
+            bossHpBar.fillStyle(0xff0055, 1).fillRect(202, 90, 396 * Math.max(0, boss.enemyData.hp / boss.enemyData.maxHp), 10);
+            bossHpBar.fillStyle(0x00ffff, 1).fillRect(202, 101, 396 * Math.max(0, boss.enemyData.armor / boss.enemyData.maxArmor), 4);
+        }
+        enemiesGroup.getChildren().forEach(enemy => {
+            let data = enemy.enemyData;
+            if (!data.isBoss && data.bars && data.state !== 'dead') {
+                let bars = data.bars; bars.clear();
+                bars.fillStyle(0x333333, 1).fillRect(enemy.x - 25, enemy.y - 45, 50, 6);
+                bars.fillStyle(0x333333, 1).fillRect(enemy.x - 25, enemy.y - 36, 50, 6);
+                bars.fillStyle(0x00ff00, 1).fillRect(enemy.x - 25, enemy.y - 45, 50 * (data.hp / data.maxHp), 6);
+                bars.fillStyle(0xcccccc, 1).fillRect(enemy.x - 25, enemy.y - 36, 50 * (data.armor / data.maxArmor), 6);
+            }
+        });
+    }
+
+    function triggerBoss() {
+        bossActive = true;
+        currentScene.cameras.main.stopFollow();
+        currentScene.cameras.main.pan(6000, 200, 800, 'Sine.easeInOut');
+        bossWall.body.checkCollision.none = false;
+        currentScene.tweens.add({ targets: bossWall, y: 0, duration: 800, ease: 'Bounce.easeOut' });
+        if (bg1Tile) currentScene.tweens.add({ targets: bg1Tile, alpha: 0, duration: 1500 });
+        if (bg2Tile) currentScene.tweens.add({ targets: bg2Tile, alpha: 0, duration: 1500 });
+        if (bg3Tile) currentScene.tweens.add({ targets: bg3Tile, alpha: 0, duration: 1500 });
+        if (arenaBg) currentScene.tweens.add({ targets: arenaBg, alpha: 0, duration: 1500 });
+
+        currentScene.time.delayedCall(800, () => {
+            currentScene.cameras.main.setBounds(5600, 0, 800, 400);
+            currentScene.cameras.main.startFollow(player, true, 0.1, 0.1);
+            showCenterMessage("WARNING: PROTOTYPE ANDROID", '#ff00ff');
+            currentScene.time.delayedCall(1200, () => {
+                boss.enemyData.state = 'chase';
+                boss.anims.play('boss_anim_run', true);
+            });
+        });
+    }
+
+    function update() {
+        if (isPaused) return;
+        drawFloatingBars();
+        let currentTime = currentScene.time.now;
+        let delta = game.loop.delta;
+
+        conveyorBelts.forEach(belt => { belt.tilePositionX += belt.beltSpeed * (delta / 16); });
+
+        // RENDER CYAN ACID LIQUID WAVES EVERY FRAME
+        bioGraphicLayers.forEach(layer => {
+            let g = layer.graphics; g.clear();
+            g.fillStyle(0x001122, 0.95); g.fillRect(layer.startX, 360, layer.width, 40);
+            g.fillStyle(0x004433, 0.85); g.beginPath(); g.moveTo(layer.startX, 400);
+            for (let x = layer.startX; x <= layer.startX + layer.width; x += 8) {
+                let waveY = 362 + Math.sin((x * 0.05) + (currentTime * 0.002)) * 4 + Math.cos((x * 0.03) - (currentTime * 0.001)) * 2;
+                g.lineTo(x, waveY);
+            }
+            g.lineTo(layer.startX + layer.width, 400); g.closePath(); g.fillPath();
+            g.fillStyle(0x00ffcc, 0.9); g.beginPath(); g.moveTo(layer.startX, 400);
+            for (let x = layer.startX; x <= layer.startX + layer.width; x += 6) {
+                let waveY = 365 + Math.sin((x * 0.07) - (currentTime * 0.003)) * 3 + Math.sin((x * 0.04) + (currentTime * 0.002)) * 3;
+                g.lineTo(x, waveY);
+            }
+            g.lineTo(layer.startX + layer.width, 400); g.closePath(); g.fillPath();
+            g.lineStyle(2, 0xffffff, 0.9); g.beginPath();
+            for (let x = layer.startX; x <= layer.startX + layer.width; x += 6) {
+                let waveY = 365 + Math.sin((x * 0.07) - (currentTime * 0.003)) * 3 + Math.sin((x * 0.04) + (currentTime * 0.002)) * 3;
+                if (x === layer.startX) g.moveTo(x, waveY); else g.lineTo(x, waveY);
+            }
+            g.strokePath();
+        });
+
+        // CONTINUOUS VIRTUAL JOYSTICK TRACKING
+        moveLeft = false; moveRight = false;
+        if (joyStickLeft && joyStickLeft.force >= 4) {
+            let cosA = Math.cos(joyStickLeft.rotation);
+            if (cosA <= -0.22) moveLeft = true;
+            else if (cosA >= 0.22) moveRight = true;
+        }
+
+        if (!bossActive && player.x > 5700) triggerBoss();
+        if (player.y > 420 && playerHealth > 0 && !isSpawning) playerTakeDamage(1000, player.x);
+
+        if (!isDashing && !isAttacking && !isBlocking && !isSpawning && playerHealth > 0) {
+            player.rotation = 0;
+            if (moveLeft) { player.body.setVelocityX(-250); playAnim('run_normal'); }
+            else if (moveRight) { player.body.setVelocityX(250); playAnim('run_normal'); }
+            else { player.body.setVelocityX(0); playAnim('unarmed_idle'); }
+
+            if (player.body.touching.down || player.body.blocked.down) jumps = 0;
+
+            let shootAngle = facingDirection; let nearestEnemy = null; let minDist = 600;
+            if (isFiring) {
+                enemiesGroup.getChildren().forEach(enemy => {
+                    if (enemy.active && enemy.enemyData.state !== 'dead' && enemy.y <= 420) {
+                        let dist = Phaser.Math.Distance.Between(player.x, player.y, enemy.x, enemy.y);
+                        if (dist < minDist) { minDist = dist; nearestEnemy = enemy; }
+                    }
+                });
+                if (nearestEnemy) {
+                    shootAngle = Phaser.Math.Angle.Between(player.x, player.y, nearestEnemy.x, nearestEnemy.y);
+                    facingDirection = (nearestEnemy.x < player.x) ? Math.PI : 0;
+                } else if (joyStickLeft && joyStickLeft.force > 0) {
+                    shootAngle = joyStickLeft.rotation;
+                    facingDirection = Math.abs(shootAngle) > Math.PI / 2 ? Math.PI : 0;
+                }
+                if (currentTime > lastFiredTime + activeGun.fireRate) { shootGun(shootAngle); lastFiredTime = currentTime; }
+            } else {
+                if (moveLeft) facingDirection = Math.PI;
+                else if (moveRight) facingDirection = 0;
+            }
+            player.setFlipX(facingDirection === Math.PI);
+        } else if (isAttacking || isBlocking) {
+            player.body.setVelocityX(0); player.rotation = 0;
+        }
+
+        // DRONE AI
+        if (droneActive && drone && playerHealth > 0) {
+            let targetX = player.x + (facingDirection === 0 ? -30 : 30);
+            let targetY = player.y - 40 + (Math.sin(currentTime / 200) * 8);
+            drone.x = Phaser.Math.Linear(drone.x, targetX, 0.1);
+            drone.y = Phaser.Math.Linear(drone.y, targetY, 0.1);
+            if (currentTime > lastDroneFire + 300) {
+                let nearestEnemy = null; let minDist = 500;
+                enemiesGroup.getChildren().forEach(enemy => {
+                    if (enemy.active && enemy.enemyData.state !== 'dead' && enemy.y <= 420) {
+                        let dist = Phaser.Math.Distance.Between(drone.x, drone.y, enemy.x, enemy.y);
+                        if (dist < minDist) { minDist = dist; nearestEnemy = enemy; }
+                    }
+                });
+                if (nearestEnemy) {
+                    let angle = Phaser.Math.Angle.Between(drone.x, drone.y, nearestEnemy.x, nearestEnemy.y);
+                    drone.rotation = angle;
+                    let laser = currentScene.add.rectangle(drone.x, drone.y, 10, 3, 0x00ffff);
+                    currentScene.physics.add.existing(laser); laser.body.setAllowGravity(false);
+                    currentScene.physics.velocityFromRotation(angle, 900, laser.body.velocity); laser.rotation = angle;
+                    currentScene.physics.add.overlap(laser, enemiesGroup, (l, enemy) => {
+                        if (enemy.enemyData.state !== 'dead') { l.destroy(); dealDamageToEnemy(enemy, 15, 0.8, 0); }
+                    });
+                    currentScene.time.delayedCall(1000, () => { if (laser.active) laser.destroy(); });
+                    lastDroneFire = currentTime;
+                }
+            }
+        }
+
+        // BUFFED LEVEL 4 PROTOTYPE ANDROID BOSS AI
+        if (bossActive && !bossDefeated && boss.active && boss.enemyData.state !== 'sleep' && boss.enemyData.state !== 'dead') {
+            let distToPlayer = Math.abs(boss.x - player.x);
+            let bossDir = (player.x > boss.x) ? 1 : -1;
+            if (boss.enemyData.state !== 'jump') boss.setFlipX(bossDir === -1);
+
+            if (boss.enemyData.state === 'jump' && boss.body.blocked.down && boss.body.velocity.y >= 0) {
+                boss.enemyData.state = 'chase';
+                boss.body.setVelocityX(0);
+                boss.enemyData.actionTimer = currentTime + 150;
+            }
+
+            if (currentTime > boss.enemyData.actionTimer && boss.enemyData.state !== 'jump' && boss.body.blocked.down) {
+                let randMove = Math.random();
+                if (distToPlayer < 180 && randMove < 0.5) {
+                    boss.enemyData.state = 'jump';
+                    boss.body.setVelocityY(-540);
+                    boss.body.setVelocityX(bossDir * 340);
+                    boss.anims.play('boss_anim_jump', true);
+                    boss.enemyData.actionTimer = currentTime + 1800;
+                } else if (distToPlayer > 240 || randMove < 0.55) {
+                    boss.enemyData.state = 'run_gun';
+                    boss.anims.play('boss_anim_run_shot', true);
+                    boss.enemyData.actionTimer = currentTime + 1800;
+                } else {
+                    boss.enemyData.state = 'chase';
+                    boss.anims.play('boss_anim_run', true);
+                    boss.enemyData.actionTimer = currentTime + 1400;
+                }
+            }
+
+            if (boss.enemyData.state === 'chase') {
+                boss.body.setVelocityX(bossDir * 315);
+            } else if (boss.enemyData.state === 'run_gun') {
+                boss.body.setVelocityX(bossDir * 220);
+                if (currentTime > boss.enemyData.lastShot + 210) {
+                    let plasma = currentScene.add.rectangle(boss.x + (bossDir * 40), boss.y - 12, 22, 7, 0xff00ff);
+                    currentScene.physics.add.existing(plasma);
+                    enemyProjectiles.add(plasma);
+                    plasma.body.setAllowGravity(false);
+                    let pAngle = Phaser.Math.Angle.Between(boss.x, boss.y - 12, player.x, player.y);
+                    currentScene.physics.velocityFromRotation(pAngle, 840, plasma.body.velocity);
+                    plasma.rotation = pAngle;
+                    plasma.dmg = 28;
+                    currentScene.time.delayedCall(2000, () => { if (plasma.active) plasma.destroy(); });
+                    boss.enemyData.lastShot = currentTime;
+                }
+            }
+
+            if (Phaser.Geom.Intersects.RectangleToRectangle(boss.getBounds(), player.getBounds()) && playerHealth > 0) {
+                if (currentTime > boss.enemyData.lastMelee + 850) {
+                    playerTakeDamage(42, boss.x);
+                    boss.enemyData.lastMelee = currentTime;
+                }
+            }
+        }
+
+        // AGGRESSIVE GRUNT AI (CHASING, JUMPING PLATFORMS, SHOOTING & MELEE)
+        enemiesGroup.getChildren().forEach(enemy => {
+            let data = enemy.enemyData;
+            if (data.isBoss) return;
+            if (enemy.y > 420) { if (enemy.active) enemy.destroy(); return; }
+            if (data.state === 'dead') return;
+
+            let distToPlayer = Phaser.Math.Distance.Between(enemy.x, enemy.y, player.x, player.y);
+            if (distToPlayer > 550) {
+                data.state = 'idle'; enemy.body.setVelocityX(0); enemy.anims.play((enemy.enemyData.spriteKey || 'grunt') + '_unarmed_idle', true);
+                return;
+            }
+
+            if (!data.isStunned && playerHealth > 0 && !isSpawning) {
+                if (distToPlayer < 75 && data.canAttack) {
+                    data.state = 'attack'; data.canAttack = false; enemy.body.setVelocityX(0); enemy.clearTint(); enemy.anims.play((enemy.enemyData.spriteKey || 'grunt') + '_punch_right', true);
+                    currentScene.time.delayedCall(350, () => {
+                        if (data.isStunned || !enemy.active || playerHealth <= 0 || data.state === 'dead') return;
+                        data.hitbox.setPosition(enemy.x + (enemy.x < player.x ? 25 : -25), enemy.y);
+                        if (Phaser.Geom.Intersects.RectangleToRectangle(data.hitbox.getBounds(), player.getBounds())) playerTakeDamage(25, enemy.x);
+                        currentScene.time.delayedCall(150, () => { data.hitbox.setPosition(-100, -100); if (data.state !== 'dead') data.state = 'idle'; });
+                    });
+                    currentScene.time.delayedCall(1600, () => { data.canAttack = true; });
+                } else if (distToPlayer >= 100 && distToPlayer <= 380 && data.canAttack && data.state !== 'attack') {
+                    data.state = 'shoot'; data.canAttack = false; enemy.body.setVelocityX(0); enemy.clearTint();
+                    let dir = (player.x > enemy.x) ? 1 : -1; enemy.setFlipX(dir === -1); enemy.anims.play((enemy.enemyData.spriteKey || 'grunt') + '_punch_left', true);
+                    currentScene.time.delayedCall(280, () => {
+                        if (data.isStunned || !enemy.active || playerHealth <= 0 || data.state === 'dead') return;
+                        let enemyBullet = currentScene.add.rectangle(enemy.x + (dir * 25), enemy.y, 10, 4, 0x00ffff);
+                        currentScene.physics.add.existing(enemyBullet); enemyBullet.body.setAllowGravity(false);
+                        enemyBullet.body.setVelocityX(dir * 540); enemyBullet.dmg = 12; enemyProjectiles.add(enemyBullet);
+                        currentScene.time.delayedCall(1500, () => { if (enemyBullet.active) enemyBullet.destroy(); });
+                        if (data.state !== 'dead') data.state = 'idle';
+                    });
+                    currentScene.time.delayedCall(1300, () => { data.canAttack = true; });
+                } else if (distToPlayer > 75 && data.state !== 'attack' && data.state !== 'shoot') {
+                    data.state = 'chase';
+                    let dir = (player.x > enemy.x) ? 1 : -1;
+                    enemy.body.setVelocityX(145 * dir);
+                    enemy.setFlipX(dir === -1);
+                    enemy.anims.play((enemy.enemyData.spriteKey || 'grunt') + '_run_normal', true);
+                    let isGrounded = enemy.body.blocked.down || enemy.body.touching.down;
+                    let playerIsHigher = (player.y < enemy.y - 45) && (Math.abs(player.x - enemy.x) < 220);
+                    let blockedByWall = enemy.body.blocked.left || enemy.body.blocked.right;
+                    if (isGrounded && !data.hasJumped && (playerIsHigher || blockedByWall)) {
+                        enemy.body.setVelocityY(-430);
+                        data.hasJumped = true;
+                        currentScene.time.delayedCall(1200, () => { if (enemy.active) data.hasJumped = false; });
+                    }
+                }
+            }
+        });
+
+        if (!specialReady) {
+            specialCharge += 0.2;
+            specialGraphics.clear();
+            specialGraphics.lineStyle(6, 0x00ffff, 1);
+            specialGraphics.beginPath();
+            specialGraphics.arc(750, 200, 36, Phaser.Math.DegToRad(-90), Phaser.Math.DegToRad(-90 + (360 * (specialCharge / specialMax))), false);
+            specialGraphics.strokePath();
+            if (specialCharge >= specialMax) { specialReady = true; specialButton.setFillStyle(0x00ffff); }
+        }
+    }
+</script>
+</body>
+</html>

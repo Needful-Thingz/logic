@@ -1,0 +1,2016 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Vanguard X - The Drop Zone (Battle Royale)</title>
+    <script src="https://cdn.jsdelivr.net/npm/phaser@3.55.2/dist/phaser.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/phaser3-rex-plugins@1.1.39/dist/rexvirtualjoystickplugin.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        body { margin: 0; padding: 0; background-color: #121a12; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+        canvas { display: block; margin: 0 auto; touch-action: none; }
+
+        /* Explicit HTML Mobile Touch Controls */
+        #mobile-controls {
+            position: absolute;
+            bottom: 40px;
+            left: 0;
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            padding: 0 5%;
+            box-sizing: border-box;
+            z-index: 20;
+            pointer-events: none;
+        }
+        .ctrl-group {
+            display: flex;
+            gap: 20px;
+        }
+        .touch-btn {
+            pointer-events: auto;
+            background: rgba(0, 255, 255, 0.2);
+            border: 2px solid rgba(0, 255, 255, 0.6);
+            color: #ffffff;
+            font-family: 'Courier New', Courier, monospace;
+            font-weight: bold;
+            font-size: 24px;
+            width: 75px;
+            height: 75px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            touch-action: none;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        .touch-btn:active {
+            background: rgba(0, 255, 255, 0.6);
+        }
+        .touch-btn, #btn-left, #btn-right, #btn-jump, #touch-controls { display: none !important; pointer-events: none !important; }
+</style>
+</head>
+<body>
+
+    <div id="mobile-controls">
+        <div class="ctrl-group">
+            <div id="btn-left" class="touch-btn">◀</div>
+            <div id="btn-right" class="touch-btn">▶</div>
+        </div>
+        <div class="ctrl-group">
+            <div id="btn-jump" class="touch-btn">▲</div>
+        </div>
+    </div>
+
+<script>
+    // --- 1. SUPABASE INITIALIZATION STABILIZED ---
+    const supabaseUrl = localStorage.getItem('supabaseUrl') || 'https://zndgwxlnwftschvwwvob.supabase.co';
+    const supabaseKey = localStorage.getItem('supabaseAnonKey') || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpuZGd3eGxud2Z0c2Nodnd3dm9iIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODY4MTg1MzksImV4cCI6MjEwMjM5NDUzOX0.jqXapcoBUOyG0TbE8AX0hKQQu6Pl_b-j2Qb-yrf8t6Q';
+    const supabaseClient = (typeof window.supabase !== 'undefined' && supabaseUrl.startsWith('http'))
+        ? window.supabase.createClient(supabaseUrl, supabaseKey)
+        : null;
+    let currentUser = null;
+
+    // --- CAPTURE URL PARAMS FOR MULTIPLAYER ---
+    const urlParams = new URLSearchParams(window.location.search);
+    const currentMatchId = urlParams.get('match_id') || 'solo_match';
+
+    const config = {
+        type: Phaser.AUTO,
+        scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH, width: 800, height: 400 },
+        input: { activePointers: 6 },
+        physics: { default: 'arcade', arcade: { gravity: { y: 800 }, debug: false } },
+        scene: { preload: preload, create: create, update: update },
+        backgroundColor: '#121a12'
+    };
+
+    let player, joyStickLeft, platforms;
+    let uiElements = [];
+    let meleeText, gunText, ammoText, grenadeText, actionText, rosterText, scoreText, centerMsgText;
+    let facingDirection = 0, currentScene, grenadesGroup;
+    let score = 0;
+
+    // Movement Toggles for DOM Controllers
+    let isMovingLeft = false;
+    let isMovingRight = false;
+    let lastGroundedTime = 0;
+
+    const weaponArmory = {
+        'Knife': { name: 'Combat Knife', damage: 28, reach: 40, pierce: 0.15, stun: 0, speed: 80, color: 0xcccccc },
+        'Sword': { name: 'Broadsword', damage: 35, reach: 75, pierce: 0.50, stun: 0, speed: 150, color: 0xff3333 },
+        'Whip':  { name: 'Energy Whip',  damage: 12, reach: 240, pierce: 0.90, stun: 1.0, speed: 250, color: 0x00ffff }
+    };
+    let weaponKeys = ['Knife', 'Sword', 'Whip'];
+
+    const gunArmory = {
+        'Pistol':                  { name: 'Service Pistol',          damage: 15,  fireRate: 300,  speed: 900,  count: 1, color: 0xcccccc, lifespan: 1000 },
+        'Shotgun':                 { name: 'Pump Shotgun',            damage: 10,  fireRate: 800,  speed: 850,  count: 5, color: 0xffaa00, lifespan: 450 },
+        'Rifle':                   { name: 'Assault Rifle',           damage: 8,   fireRate: 100,  speed: 1200, count: 1, color: 0x00ff00, lifespan: 800 },
+        'Sniper':                  { name: 'Heavy Sniper',            damage: 60,  fireRate: 1200, speed: 2000, count: 1, color: 0xff00ff, lifespan: 1500 },
+        'GrenadeL':                { name: 'Grenade Tube',            damage: 45,  fireRate: 800,  speed: 500,  count: 1, color: 0xff5500, lifespan: 1200 },
+        'Rocket':                  { name: 'RPG Launcher',            damage: 90,  fireRate: 1000, speed: 900,  count: 1, color: 0xff0000, lifespan: 2000 },
+        'Plasma_Devastator':       { name: 'APEX: Plasma Devastator',       damage: 150, fireRate: 650,  speed: 1050, count: 1, color: 0xff4500, lifespan: 1400, ultType: 'plasma', aoeRadius: 160 },
+        'Plasma Devastator':       { name: 'APEX: Plasma Devastator',       damage: 150, fireRate: 650,  speed: 1050, count: 1, color: 0xff4500, lifespan: 1400, ultType: 'plasma', aoeRadius: 160 },
+        'PlasmaDevastator':        { name: 'APEX: Plasma Devastator',       damage: 150, fireRate: 650,  speed: 1050, count: 1, color: 0xff4500, lifespan: 1400, ultType: 'plasma', aoeRadius: 160 },
+        'plasma_devastator':       { name: 'APEX: Plasma Devastator',       damage: 150, fireRate: 650,  speed: 1050, count: 1, color: 0xff4500, lifespan: 1400, ultType: 'plasma', aoeRadius: 160 },
+        'Singularity_Cannon':      { name: 'APEX: Singularity Cannon',      damage: 185, fireRate: 950,  speed: 750,  count: 1, color: 0xaa00ff, lifespan: 1600, ultType: 'singularity', aoeRadius: 210 },
+        'Singularity Cannon':      { name: 'APEX: Singularity Cannon',      damage: 185, fireRate: 950,  speed: 750,  count: 1, color: 0xaa00ff, lifespan: 1600, ultType: 'singularity', aoeRadius: 210 },
+        'SingularityCannon':       { name: 'APEX: Singularity Cannon',      damage: 185, fireRate: 950,  speed: 750,  count: 1, color: 0xaa00ff, lifespan: 1600, ultType: 'singularity', aoeRadius: 210 },
+        'singularity_cannon':      { name: 'APEX: Singularity Cannon',      damage: 185, fireRate: 950,  speed: 750,  count: 1, color: 0xaa00ff, lifespan: 1600, ultType: 'singularity', aoeRadius: 210 },
+        'Arc_Lightning_Projector': { name: 'APEX: Arc-Lightning Projector', damage: 55,  fireRate: 170,  speed: 1550, count: 2, color: 0x00ffff, lifespan: 850,  ultType: 'arc', aoeRadius: 150 },
+        'Arc-Lightning Projector': { name: 'APEX: Arc-Lightning Projector', damage: 55,  fireRate: 170,  speed: 1550, count: 2, color: 0x00ffff, lifespan: 850,  ultType: 'arc', aoeRadius: 150 },
+        'ArcLightningProjector':   { name: 'APEX: Arc-Lightning Projector', damage: 55,  fireRate: 170,  speed: 1550, count: 2, color: 0x00ffff, lifespan: 850,  ultType: 'arc', aoeRadius: 150 },
+        'arc_lightning_projector': { name: 'APEX: Arc-Lightning Projector', damage: 55,  fireRate: 170,  speed: 1550, count: 2, color: 0x00ffff, lifespan: 850,  ultType: 'arc', aoeRadius: 150 }
+    };
+    let gunKeys = Object.keys(gunArmory);
+
+    const ordnanceArmory = {
+        'Frag': { name: 'Frag Grenade', damage: 55, radius: 120, fuse: 750, maxAmmo: 3, cooldown: 800, color: 0x00ff00 }
+    };
+    let activeOrdnance = ordnanceArmory['Frag'];
+
+    let savedRoster = localStorage.getItem('nt_roster');
+    let playerRoster = savedRoster ? JSON.parse(savedRoster) : [
+        { name: "Vanguard", spriteKey: 'vanguard', color: 0x00aaff, melee: 'Whip',  gun1: 'Rifle', gun2: 'Shotgun' },
+        { name: "Recon",    spriteKey: 'recon',    color: 0xaaaa00, melee: 'Knife', gun1: 'Rifle', gun2: 'Sniper' },
+        { name: "Heavy",    spriteKey: 'heavy',    color: 0xaa00ff, melee: 'Sword', gun1: 'Rifle', gun2: 'Rocket' }
+    ];
+
+    let currentRosterIndex = 0, activeCharDef = playerRoster[currentRosterIndex];
+    let maxPlayerHealth = 100;
+    let playerHealth = maxPlayerHealth, jumps = 0, playerHealthBar;
+    let currentWeaponIndex = 0, activeWeapon = weaponArmory[activeCharDef.melee] || weaponArmory['Knife'];
+
+    let activeGun = gunArmory[activeCharDef.gun1] || gunArmory['Rifle'];
+    let usingPrimaryGun = true;
+
+    let lastFiredTime = 0;
+    let currentOrdnanceAmmo = 3, lastTossedTime = 0;
+
+    let specialCharge = 0, specialReady = false, meleeHitbox;
+    const specialMax = 100;
+    let specialButton, specialGraphics;
+    let droneActive = false, drone, lastDroneFire = 0;
+
+    let comboStep = 0, isAttacking = false, inputBuffered = false, canCancel = false;
+    let attackActiveTimer, attackRecoveryTimer;
+    let isBlocking = false, isDashing = false, canDash = true, isInvincible = false, isSpawning = false;
+    let isFiring = false;
+
+    let enemiesGroup, enemyProjectiles, playerProjectiles;
+    const WORLD_WIDTH = 5600;
+    let boss, bossActive = false, bossDefeated = false, bossHpBar, bossWall, bossAIEvent;
+
+    // --- 2. ASYNC BOOT ROUTINE (WITH KEVLAR ARMOR & PROGRESSION CHECK) ---
+    async function initializeGame() {
+        try {
+            if (supabaseClient) {
+                const { data: { session } } = await supabaseClient.auth.getSession();
+
+                if (session && session.user) {
+                    currentUser = session.user;
+                    console.log("Player Authenticated. Fetching payload...");
+
+                    const { data: progData } = await supabaseClient
+                        .from('player_progression')
+                        .select('*')
+                        .eq('user_id', currentUser.id)
+                        .maybeSingle();
+
+                    if (progData && progData.score) {
+                        score = progData.score;
+                    }
+
+                    const { data: playerData } = await supabaseClient
+                        .from('players')
+                        .select('unlock_armor')
+                        .eq('id', currentUser.id)
+                        .maybeSingle();
+
+                    if (playerData && playerData.unlock_armor) {
+                        maxPlayerHealth = 125;
+                        playerHealth = maxPlayerHealth;
+                    }
+                } else {
+                    console.warn("No active session. Booting in Guest Mode.");
+                }
+            }
+        } catch (err) {
+            console.error("Pre-boot Supabase check error:", err);
+        }
+        new Phaser.Game(config);
+    }
+    initializeGame();
+
+    function preload() {
+        this.load.plugin('rexvirtualjoystickplugin', 'https://cdn.jsdelivr.net/npm/phaser3-rex-plugins@1.1.39/dist/rexvirtualjoystickplugin.min.js', true);
+        this.load.image('bg1', 'assets/bg1.png');
+        this.load.image('bg2', 'assets/bg2.png');
+        this.load.image('bg3', 'assets/bg3.png');
+        this.load.image('floorTile', 'assets/bg4.png');
+        this.load.image('tech_panel', 'assets/floor_lvl4.png');
+        this.load.image('slag_panel', 'assets/floor_lvl3_ok.png');
+
+        this.load.spritesheet('vanguard', 'assets/vanguard.png', { frameWidth: 56, frameHeight: 37 });
+        this.load.spritesheet('recon', 'assets/recon.png', { frameWidth: 56, frameHeight: 37 });
+        this.load.spritesheet('heavy', 'assets/heavy.png', { frameWidth: 56, frameHeight: 37 });
+        this.load.spritesheet('grunt', 'assets/enemy.grunt.png', { frameWidth: 56, frameHeight: 37 });
+
+
+        this.load.spritesheet('boss_idle', 'assets/boss_idle_lvl4.png', { frameWidth: 80, frameHeight: 80 });
+        this.load.spritesheet('boss_run', 'assets/boss_run_lvl4.png', { frameWidth: 80, frameHeight: 80 });
+        this.load.spritesheet('boss_run_shot', 'assets/boss_run-shoot_lvl4.png', { frameWidth: 80, frameHeight: 80 });
+        this.load.spritesheet('boss_jump', 'assets/boss_jump_lvl4.png', { frameWidth: 80, frameHeight: 80 });
+        this.load.spritesheet('boss_hurt', 'assets/boss_hurt_lvl4.png', { frameWidth: 80, frameHeight: 80 });
+        this.load.spritesheet('boss', 'assets/mechasphere.png', { frameWidth: 160, frameHeight: 160 });
+    }
+
+    function create() {
+        currentScene = this;
+        this.input.addPointer(5);
+
+        let dGraphics = this.make.graphics({ x: 0, y: 0, add: false });
+        dGraphics.fillStyle(0x222222, 1);
+        dGraphics.fillRoundedRect(0, 6, 20, 12, 4);
+        dGraphics.fillStyle(0x777777, 1);
+        dGraphics.fillRect(6, 2, 8, 20);
+        dGraphics.fillStyle(0x00ffff, 1);
+        dGraphics.fillCircle(16, 12, 5);
+        dGraphics.fillStyle(0xffffff, 1);
+        dGraphics.fillCircle(17, 11, 2);
+        dGraphics.generateTexture('drone_tex', 24, 24);
+        let vfxGfx = this.make.graphics({x: 0, y: 0, add: false}); vfxGfx.fillStyle(0xffffff, 1); vfxGfx.fillCircle(4, 4, 4); vfxGfx.generateTexture('vfx_flare', 8, 8);
+
+        this.physics.world.setBounds(0, 0, WORLD_WIDTH, 400);
+        this.physics.world.setBoundsCollision(true, true, true, false);
+        this.cameras.main.setBounds(0, 0, WORLD_WIDTH, 400);
+
+        let bg1Height = this.textures.get('bg1').getSourceImage().height;
+        let scale1 = 400 / bg1Height;
+        this.add.tileSprite(0, 0, WORLD_WIDTH / scale1, bg1Height, 'bg1').setOrigin(0, 0).setScale(scale1).setScrollFactor(0.1);
+
+        let bg2Height = this.textures.get('bg2').getSourceImage().height;
+        let scale2 = 400 / bg2Height;
+        this.add.tileSprite(0, 400, WORLD_WIDTH / scale2, bg2Height, 'bg2').setOrigin(0, 1).setScale(scale2).setScrollFactor(0.4);
+
+        let bg3Height = this.textures.get('bg3').getSourceImage().height;
+        let scale3 = 400 / bg3Height;
+        this.add.tileSprite(0, 400, WORLD_WIDTH / scale3, bg3Height, 'bg3').setOrigin(0, 1).setScale(scale3).setScrollFactor(0.7);
+
+        grenadesGroup = this.physics.add.group();
+        enemiesGroup = this.physics.add.group();
+        enemyProjectiles = this.physics.add.group();
+        playerProjectiles = this.physics.add.group();
+        platforms = this.physics.add.staticGroup();
+
+        // --- PLATFORMS ---
+        platforms.add(this.add.tileSprite(400, 390, 800, 32, 'floorTile'));
+        platforms.add(this.add.tileSprite(650, 280, 160, 32, 'floorTile'));
+        platforms.add(this.add.tileSprite(1050, 240, 180, 32, 'floorTile'));
+        platforms.add(this.add.tileSprite(1350, 390, 500, 32, 'floorTile'));
+        platforms.add(this.add.tileSprite(1350, 180, 180, 32, 'floorTile'));
+        platforms.add(this.add.tileSprite(1750, 300, 160, 32, 'floorTile'));
+        platforms.add(this.add.tileSprite(2000, 220, 180, 32, 'floorTile'));
+        platforms.add(this.add.tileSprite(2250, 390, 600, 32, 'floorTile'));
+        platforms.add(this.add.tileSprite(2450, 270, 160, 32, 'floorTile'));
+        platforms.add(this.add.tileSprite(2750, 210, 180, 32, 'floorTile'));
+        platforms.add(this.add.tileSprite(3100, 390, 500, 32, 'floorTile'));
+        platforms.add(this.add.tileSprite(3350, 270, 160, 32, 'floorTile'));
+        platforms.add(this.add.tileSprite(3650, 220, 180, 32, 'floorTile'));
+        platforms.add(this.add.tileSprite(3850, 390, 600, 32, 'floorTile'));
+        platforms.add(this.add.tileSprite(4450, 390, 700, 32, 'floorTile'));
+        platforms.add(this.add.tileSprite(4300, 260, 150, 32, 'floorTile'));
+        platforms.add(this.add.tileSprite(4620, 260, 150, 32, 'floorTile'));
+
+        bossWall = this.add.rectangle(4050, 200, 20, 400, 0x00ffff, 0);
+        this.physics.add.existing(bossWall, true);
+        bossWall.body.checkCollision.none = true;
+
+        // Grunt Spawns
+        spawnEnemyAt(700, 200); spawnEnemyAt(1050, 150); spawnEnemyAt(1350, 100);
+        spawnEnemyAt(1450, 300); spawnEnemyAt(1750, 220); spawnEnemyAt(2000, 140);
+        spawnEnemyAt(2450, 190); spawnEnemyAt(2750, 130); spawnEnemyAt(3350, 190); spawnEnemyAt(3650, 140);
+
+        // ==========================================
+        // GOLIATH MECH BOSS SPAWN
+        // ==========================================
+        boss = this.physics.add.sprite(4600, 100, 'boss');
+        boss.setScale(1.2);
+        boss.setFlipX(true);
+        boss.body.setSize(120, 140);
+        boss.body.setOffset(20, 20);
+        boss.body.setCollideWorldBounds(true);
+        boss.body.setImmovable(true);
+        boss.body.setAllowGravity(true);
+        boss.setDepth(15);
+        boss.enemyData = { isBoss: true, hp: 900, maxHp: 900, armor: 300, maxArmor: 300, state: 'sleep', isStunned: false };
+        enemiesGroup.add(boss);
+
+        const charKeys = ['vanguard', 'recon', 'heavy', 'grunt'];
+        charKeys.forEach(char => {
+            this.anims.create({ key: `${char}_unarmed_idle`, frames: this.anims.generateFrameNumbers(char, { start: 50, end: 50 }), frameRate: 4, repeat: -1 });
+            this.anims.create({ key: `${char}_run_normal`, frames: this.anims.generateFrameNumbers(char, { start: 62, end: 67 }), frameRate: 12, repeat: -1 });
+            this.anims.create({ key: `${char}_punch_right`, frames: this.anims.generateFrameNumbers(char, { start: 91, end: 95 }), frameRate: 15 });
+            this.anims.create({ key: `${char}_punch_left`, frames: this.anims.generateFrameNumbers(char, { start: 96, end: 100 }), frameRate: 15 });
+            this.anims.create({ key: `${char}_whip_stand`, frames: this.anims.generateFrameNumbers(char, { start: 117, end: 124 }), frameRate: 15 });
+            this.anims.create({ key: `${char}_die`, frames: this.anims.generateFrameNumbers(char, { start: 125, end: 129 }), frameRate: 8, repeat: 0 });
+        });
+
+        this.anims.create({ key: 'boss_walk', frames: this.anims.generateFrameNumbers('boss', { start: 0, end: 7 }), frameRate: 6, repeat: -1 });
+        this.anims.create({ key: 'boss_shoot', frames: this.anims.generateFrameNumbers('boss', { start: 8, end: 15 }), frameRate: 10, repeat: 0 });
+        this.anims.create({ key: 'boss_slam', frames: this.anims.generateFrameNumbers('boss', { start: 16, end: 23 }), frameRate: 8, repeat: 0 });
+        this.anims.create({ key: 'boss_die', frames: this.anims.generateFrameNumbers('boss', { start: 24, end: 31 }), frameRate: 8, repeat: 0 });
+
+        player = this.physics.add.sprite(100, 200, activeCharDef.spriteKey);
+        player.setScale(2);
+        player.setCollideWorldBounds(true);
+        player.body.setSize(18, 37);
+        player.body.setOffset(19, 0);
+
+        this.cameras.main.startFollow(player, true, 0.1, 0.1);
+
+        meleeHitbox = this.add.rectangle(-100, -100, 40, 20, 0xffffff).setAlpha(0);
+        this.physics.add.existing(meleeHitbox);
+        meleeHitbox.body.setAllowGravity(false);
+
+        playerHealthBar = this.add.graphics().setDepth(10);
+        bossHpBar = this.add.graphics().setScrollFactor(0).setDepth(20);
+
+        this.physics.add.collider(player, platforms);
+        this.physics.add.collider(boss, platforms);
+        this.physics.add.collider(player, bossWall);
+        this.physics.add.collider(enemiesGroup, platforms);
+        this.physics.add.collider(grenadesGroup, platforms);
+
+        this.physics.add.overlap(playerProjectiles, enemiesGroup, (projectile, enemy) => {
+            if (enemy.enemyData && enemy.enemyData.state !== 'dead') {
+                let hitX = projectile.x, hitY = projectile.y;
+                let uType = projectile.ultType || null;
+                let hColor = projectile.hitColor || activeGun.color;
+                let dmg = projectile.dmg || activeGun.damage;
+                let pierce = projectile.pierce || 0.20;
+                projectile.destroy();
+                dealDamageToEnemy(enemy, dmg, pierce, 0);
+                if (uType && typeof triggerUltimateImpactVFX === 'function') {
+                    triggerUltimateImpactVFX(hitX, hitY, uType, enemy);
+                }
+                if (!enemy.enemyData.isBoss && enemy.setTint) {
+                    enemy.setTint(hColor);
+                    currentScene.time.delayedCall(50, () => {
+                        if (enemy.active && !enemy.enemyData.isStunned && enemy.clearTint) enemy.clearTint();
+                    });
+                }
+            }
+        });
+
+        this.physics.add.overlap(grenadesGroup, enemiesGroup, (nade, enemy) => {
+            if (nade.active && enemy.active && enemy.enemyData.state !== 'dead') explodeGrenade(nade);
+        });
+        this.physics.add.overlap(player, enemyProjectiles, (p, proj) => { proj.destroy(); playerTakeDamage(proj.dmg, proj.x); });
+
+        // --- UI SETUP ---
+        uiElements.push(this.add.text(10, 10, 'Melee: ', { fontSize: '12px', fill: '#ffffff', backgroundColor: '#000000' })); meleeText = uiElements[uiElements.length - 1];
+        uiElements.push(this.add.text(10, 25, 'Gun: ', { fontSize: '12px', fill: '#ffff00', backgroundColor: '#000000' })); gunText = uiElements[uiElements.length - 1];
+        uiElements.push(this.add.text(10, 40, 'Ammo: ∞', { fontSize: '14px', fill: '#00ffff', fontStyle: 'bold', backgroundColor: '#000000' })); ammoText = uiElements[uiElements.length - 1];
+        uiElements.push(this.add.text(10, 60, 'Nades: ', { fontSize: '14px', fill: '#00ff00', fontStyle: 'bold', backgroundColor: '#000000' })); grenadeText = uiElements[uiElements.length - 1];
+        uiElements.push(this.add.text(400, 20, 'DROP ZONE: BATTLE ROYALE', { fontSize: '18px', fill: '#ffffff', fontStyle: 'bold', backgroundColor: '#000000' }).setOrigin(0.5)); actionText = uiElements[uiElements.length - 1];
+        uiElements.push(this.add.text(400, 40, 'TEAM: 3 LIVES', { fontSize: '14px', fill: '#00ffff', fontStyle: 'bold', backgroundColor: '#000000' }).setOrigin(0.5)); rosterText = uiElements[uiElements.length - 1];
+        uiElements.push(this.add.text(400, 65, `SCORE: ${score}`, { fontSize: '22px', fill: '#ffaa00', fontStyle: 'bold', backgroundColor: '#000000' }).setOrigin(0.5)); scoreText = uiElements[uiElements.length - 1];
+        uiElements.push(this.add.text(400, 150, '', { fontSize: '32px', fill: '#ff0000', fontStyle: 'bold', stroke: '#000', strokeThickness: 6 }).setOrigin(0.5).setAlpha(0)); centerMsgText = uiElements[uiElements.length - 1];
+
+        // --- UPGRADED DOM MOBILE CONTROLS (COYOTE TIME + INSTANT JUMP CANCEL) ---
+        const btnLeft = document.getElementById('btn-left');
+        const btnRight = document.getElementById('btn-right');
+        const btnJump = document.getElementById('btn-jump');
+
+        const triggerJumpAction = () => {
+            if (isDashing || isSpawning || playerHealth <= 0) return;
+            if (isAttacking || isBlocking) {
+                isAttacking = false;
+                isBlocking = false;
+                comboStep = 0;
+                inputBuffered = false;
+                canCancel = false;
+                if (attackActiveTimer) attackActiveTimer.remove();
+                if (attackRecoveryTimer) attackRecoveryTimer.remove();
+                meleeHitbox.setPosition(-100, -100);
+                player.clearTint();
+            }
+            const now = currentScene ? currentScene.time.now : 0;
+            const onGroundOrCoyote = player.body.touching.down || player.body.blocked.down || (now - lastGroundedTime <= 160);
+            if (onGroundOrCoyote && jumps === 0) {
+                jumps = 1;
+            } else if (jumps < 3) {
+                jumps++;
+            } else {
+                return;
+            }
+            player.body.setVelocityY(-450);
+            actionText.setText('Jump: ' + jumps + '/3');
+        };
+
+        const bindBtn = (el, isLeft, isRight, isJumpBtn) => {
+            const press = (e) => {
+                if (e.cancelable) e.preventDefault();
+                if (isLeft) isMovingLeft = true;
+                if (isRight) isMovingRight = true;
+                if (isJumpBtn) triggerJumpAction();
+            };
+            const release = (e) => {
+                if (e && e.cancelable) e.preventDefault();
+                if (isLeft) isMovingLeft = false;
+                if (isRight) isMovingRight = false;
+            };
+            el.addEventListener('touchstart', press, { passive: false });
+            el.addEventListener('mousedown', press);
+            el.addEventListener('touchend', release, { passive: false });
+            el.addEventListener('touchcancel', release, { passive: false });
+            el.addEventListener('mouseup', release);
+            el.addEventListener('mouseleave', release);
+        };
+        bindBtn(btnLeft, true, false, false);
+        bindBtn(btnRight, false, true, false);
+        bindBtn(btnJump, false, false, true);
+
+        const btnFire = this.add.circle(650, 340, 40, 0xff0000).setAlpha(0.6).setInteractive(); uiElements.push(btnFire); uiElements.push(this.add.text(650, 340, 'FIRE', { fontSize: '18px', fill: '#fff', fontStyle: 'bold' }).setOrigin(0.5)); btnFire.on('pointerdown', () => { isFiring = true; }); btnFire.on('pointerup', () => { isFiring = false; }); btnFire.on('pointerout', () => { isFiring = false; });
+        const btnSwap = this.add.circle(760, 265, 25, 0x8800ff).setAlpha(0.7).setInteractive(); uiElements.push(btnSwap); uiElements.push(this.add.text(760, 265, 'SWAP', { fontSize: '12px', fill: '#fff', fontStyle: 'bold' }).setOrigin(0.5)); btnSwap.on('pointerdown', () => {
+            if (playerHealth <= 0) return;
+            ensureDistinctCharacterGuns(activeCharDef, currentRosterIndex);
+            usingPrimaryGun = !usingPrimaryGun;
+            let nextGun = usingPrimaryGun
+                ? resolveGunFromArmory(activeCharDef.gun1, 'Rifle')
+                : resolveGunFromArmory(activeCharDef.gun2, 'Shotgun');
+            if (nextGun && activeGun && nextGun.name === activeGun.name) {
+                nextGun = (activeGun.name === 'Pump Shotgun') ? resolveGunFromArmory('Rocket', 'Rifle') : resolveGunFromArmory('Shotgun', 'Rifle');
+            }
+            activeGun = nextGun;
+            gunText.setText('Gun: ' + activeGun.name);
+            actionText.setText('EQUIPPED: ' + activeGun.name.toUpperCase());
+        });
+        const btnDefend = this.add.circle(680, 270, 25, 0x00bbff).setAlpha(0.8).setInteractive(); uiElements.push(btnDefend); uiElements.push(this.add.text(680, 270, 'DASH', { fontSize: '14px', fill: '#fff', fontStyle: 'bold' }).setOrigin(0.5)); btnDefend.on('pointerdown', () => {
+            if (isSpawning || playerHealth <= 0) return;
+            isBlocking = false;
+            if (isAttacking) {
+                isAttacking = false;
+                if (typeof attackActiveTimer !== 'undefined' && attackActiveTimer) attackActiveTimer.remove();
+                if (typeof attackRecoveryTimer !== 'undefined' && attackRecoveryTimer) attackRecoveryTimer.remove();
+            }
+            if (typeof joyStickLeft !== 'undefined') {
+                if (joyStickLeft.left) facingDirection = Math.PI;
+                else if (joyStickLeft.right) facingDirection = 0;
+            }
+            if (canDash && !isDashing) {
+                executeDash();
+            }
+        }); btnDefend.on('pointerup', releaseBlock); btnDefend.on('pointerout', releaseBlock); function releaseBlock() { if (isBlocking) { isBlocking = false; player.clearTint(); actionText.setText('Ready'); } }
+        const btnMelee = this.add.circle(620, 270, 25, 0xffaa00).setAlpha(0.6).setInteractive(); uiElements.push(btnMelee); uiElements.push(this.add.text(620, 270, 'HIT', { fontSize: '14px', fill: '#000', fontStyle: 'bold' }).setOrigin(0.5)); btnMelee.on('pointerdown', () => { if (isBlocking || isDashing || isSpawning) return; if (!isAttacking) executeAttack(1); else { inputBuffered = true; if (canCancel && comboStep < 3) triggerNextHit(); } });
+        const btnToss = this.add.circle(680, 200, 25, 0x00cc00).setAlpha(0.6).setInteractive(); uiElements.push(btnToss); uiElements.push(this.add.text(680, 200, 'TOSS', { fontSize: '14px', fill: '#fff', fontStyle: 'bold' }).setOrigin(0.5)); btnToss.on('pointerdown', tossGrenade);
+        const btnHeavy = this.add.circle(620, 190, 25, 0xff3300).setAlpha(0.7).setInteractive(); uiElements.push(btnHeavy); uiElements.push(this.add.text(620, 190, 'HVY', { fontSize: '14px', fill: '#fff', fontStyle: 'bold' }).setOrigin(0.5)); btnHeavy.on('pointerdown', () => { if (!isBlocking && !isDashing && !isAttacking && !isSpawning) executeHeavyAttack(); });
+
+        specialButton = this.add.circle(750, 200, 30, 0x555555).setAlpha(0.7).setInteractive(); uiElements.push(specialButton); uiElements.push(this.add.text(750, 200, 'ULT', { fontSize: '16px', fill: '#fff', fontStyle: 'bold' }).setOrigin(0.5)); specialGraphics = this.add.graphics(); uiElements.push(specialGraphics);
+
+        specialButton.on('pointerdown', () => {
+            if (specialReady && !isAttacking && !isBlocking && !isSpawning) {
+                droneActive = true;
+                actionText.setText('DRONE DEPLOYED!');
+                drone = currentScene.physics.add.sprite(player.x, player.y - 40, 'drone_tex');
+                drone.body.setAllowGravity(false);
+
+                currentScene.time.delayedCall(10000, () => {
+                    droneActive = false;
+                    if (drone) drone.destroy();
+                    actionText.setText('DRONE OFFLINE');
+                    currentScene.time.delayedCall(1000, () => actionText.setText('Ready'));
+                });
+
+                specialCharge = 0; specialReady = false; specialButton.setFillStyle(0x555555); specialGraphics.clear();
+            }
+        });
+
+        uiElements.forEach(el => { if (el.setScrollFactor) el.setScrollFactor(0); });
+
+        
+        // --- RESTORED LEFT VIRTUAL JOYSTICK + ROUND JUMP BUTTON + PAUSE/ABORT SUBMENU ---
+        if (!joyStickLeft && this.plugins.get('rexvirtualjoystickplugin')) {
+            joyStickLeft = this.plugins.get('rexvirtualjoystickplugin').add(this, {
+                x: 120, y: 300, radius: 75,
+                base: this.add.circle(0, 0, 64, 0x888888).setAlpha(0.35).setScrollFactor(0).setDepth(90),
+                thumb: this.add.circle(0, 0, 32, 0x00ffff).setAlpha(0.65).setScrollFactor(0).setDepth(91),
+                dir: '8dir', forceMin: 4
+            });
+        } else if (joyStickLeft) {
+            joyStickLeft.radius = 75;
+            joyStickLeft.forceMin = 4;
+        }
+
+        // Continuous joystick reader so thumb drift never drops movement
+        const syncJoystickDirs = () => {
+            if (!joyStickLeft) return;
+            if (joyStickLeft.force >= 4) {
+                const cosA = Math.cos(joyStickLeft.rotation);
+                if (typeof isMovingLeft !== 'undefined') isMovingLeft = (cosA <= -0.22);
+                if (typeof isMovingRight !== 'undefined') isMovingRight = (cosA >= 0.22);
+                joyStickLeft.left = (cosA <= -0.22);
+                joyStickLeft.right = (cosA >= 0.22);
+            } else {
+                if (typeof isMovingLeft !== 'undefined') isMovingLeft = false;
+                if (typeof isMovingRight !== 'undefined') isMovingRight = false;
+            }
+        };
+        this.events.on('update', syncJoystickDirs);
+
+        // Round Cyan JUMP Button on Right Side (740, 340)
+        const phaserBtnJump = this.add.circle(740, 340, 40, 0x00ffff).setAlpha(0.65).setInteractive().setScrollFactor(0).setDepth(90);
+        const phaserTxtJump = this.add.text(740, 340, 'JUMP', { fontSize: '16px', fill: '#000', fontStyle: 'bold' }).setOrigin(0.5).setScrollFactor(0).setDepth(91);
+        phaserBtnJump.on('pointerdown', () => {
+            if (typeof isPaused !== 'undefined' && isPaused) return;
+            if (typeof isSpawning !== 'undefined' && isSpawning) return;
+            if (typeof isAttacking !== 'undefined' && isAttacking) { isAttacking = false; }
+            if (typeof isBlocking !== 'undefined' && isBlocking) { isBlocking = false; if (player) player.clearTint(); }
+            if (jumps < 3 && player && player.body) {
+                player.body.setVelocityY(-450);
+                jumps++;
+                if (actionText) actionText.setText('Jump: ' + jumps + '/3');
+            }
+        });
+
+        // Universal Pause Button & Submenu (Resume / Abort to Armory)
+        let menuPaused = false;
+        let pOverlay = null, pTitle = null, pResumeBtn = null, pResumeTxt = null, pAbortBtn = null, pAbortTxt = null;
+        const topPauseBtn = this.add.circle(760, 36, 22, 0x1e293b).setStrokeStyle(2, 0x00ffff).setAlpha(0.9).setInteractive().setScrollFactor(0).setDepth(120);
+        const topPauseTxt = this.add.text(760, 36, '||', { fontSize: '16px', fill: '#00ffff', fontStyle: 'bold' }).setOrigin(0.5).setScrollFactor(0).setDepth(121);
+
+        const togglePauseSubmenu = () => {
+            menuPaused = !menuPaused;
+            if (typeof isPaused !== 'undefined') isPaused = menuPaused;
+            if (menuPaused) {
+                this.physics.pause();
+                this.anims.pauseAll();
+                topPauseTxt.setText('►');
+                pOverlay = this.add.rectangle(400, 200, 800, 400, 0x000000, 0.82).setScrollFactor(0).setDepth(110).setInteractive();
+                pTitle = this.add.text(400, 110, 'MISSION PAUSED', { fontSize: '34px', fill: '#00ffff', fontStyle: 'bold', stroke: '#000', strokeThickness: 5 }).setOrigin(0.5).setScrollFactor(0).setDepth(111);
+                
+                pResumeBtn = this.add.rectangle(400, 195, 280, 48, 0x00aa66).setStrokeStyle(2, 0x00ffaa).setScrollFactor(0).setDepth(111).setInteractive();
+                pResumeTxt = this.add.text(400, 195, 'RESUME MISSION', { fontSize: '18px', fill: '#ffffff', fontStyle: 'bold' }).setOrigin(0.5).setScrollFactor(0).setDepth(112);
+                pResumeBtn.on('pointerdown', togglePauseSubmenu);
+
+                pAbortBtn = this.add.rectangle(400, 265, 280, 48, 0xcc2233).setStrokeStyle(2, 0xff6677).setScrollFactor(0).setDepth(111).setInteractive();
+                pAbortTxt = this.add.text(400, 265, 'ABORT TO ARMORY', { fontSize: '18px', fill: '#ffffff', fontStyle: 'bold' }).setOrigin(0.5).setScrollFactor(0).setDepth(112);
+                pAbortBtn.on('pointerdown', () => { window.location.href = 'index.html'; });
+            } else {
+                this.physics.resume();
+                this.anims.resumeAll();
+                topPauseTxt.setText('||');
+                [pOverlay, pTitle, pResumeBtn, pResumeTxt, pAbortBtn, pAbortTxt].forEach(el => { if (el) el.destroy(); });
+            }
+        };
+        topPauseBtn.on('pointerdown', togglePauseSubmenu);
+
+        // Keep SWAP at (760, 265) between ULT (750, 200) & JUMP (740, 340), and DEF at (680, 270) under TOSS (680, 200)
+        if (typeof btnSwap !== 'undefined' && btnSwap) { btnSwap.setPosition(760, 265); }
+        if (typeof btnDefend !== 'undefined' && btnDefend) { btnDefend.setPosition(680, 270); }
+        
+        // ============================================================================
+        // BATTLE ROYALE: SPREAD-OUT 5600PX FLOATING ISLANDS, OBSTACLES & UNIVERSAL PODS
+        // ============================================================================
+        let brEnded = false;
+        let brAndroidBoss = null;
+        let brAndroidSpawned = false;
+        let brPodsGroup = currentScene.physics.add.group();
+        let brObstaclesGroup = currentScene.physics.add.staticGroup();
+        let brJumpPadsGroup = currentScene.physics.add.staticGroup();
+        let brHazardsGroup = currentScene.physics.add.staticGroup();
+        let brHazardLayers = [];
+
+        // Remove default linear campaign boss & wall so Battle Royale is 100% open-world free roam
+        if (typeof bossAIEvent !== 'undefined' && bossAIEvent) bossAIEvent.remove();
+        if (typeof bossWall !== 'undefined' && bossWall) {
+            if (bossWall.body) bossWall.body.checkCollision.none = true;
+            bossWall.setAlpha(0);
+            bossWall.setPosition(-3000, -3000);
+        }
+        enemiesGroup.getChildren().slice().forEach(e => {
+            if (e && e.enemyData) {
+                if (e.enemyData.bars) e.enemyData.bars.destroy();
+                if (e.enemyData.hitbox) e.enemyData.hitbox.destroy();
+            }
+            if (e) e.destroy();
+        });
+        enemiesGroup.clear(true, true);
+
+        // Build fallback textures in case any boss sprite is missing
+        if (!currentScene.textures.exists('boss_idle')) {
+            let bG = currentScene.make.graphics({ x: 0, y: 0, add: false });
+            bG.fillStyle(0x9900ff, 1); bG.fillRect(10, 10, 60, 65);
+            bG.generateTexture('boss_idle', 80, 80);
+            bG.generateTexture('boss_run', 80, 80);
+            bG.generateTexture('boss_run_shot', 80, 80);
+            bG.generateTexture('boss_jump', 80, 80);
+            bG.generateTexture('boss_hurt', 80, 80);
+        }
+
+        // Register Level 4 Android Boss animations safely
+        const brBossAnims = [
+            { key: 'br_boss_idle', tex: 'boss_idle', end: 3, rate: 8, rep: -1 },
+            { key: 'br_boss_run', tex: 'boss_run', end: 9, rate: 15, rep: -1 },
+            { key: 'br_boss_run_shot', tex: 'boss_run_shot', end: 9, rate: 15, rep: -1 },
+            { key: 'br_boss_jump', tex: 'boss_jump', end: 5, rate: 10, rep: -1 },
+            { key: 'br_boss_hurt', tex: 'boss_hurt', end: 1, rate: 8, rep: 0 }
+        ];
+        brBossAnims.forEach(a => {
+            if (!currentScene.anims.exists(a.key) && currentScene.textures.exists(a.tex)) {
+                let maxF = Math.max(0, currentScene.textures.get(a.tex).frameTotal - 2);
+                currentScene.anims.create({
+                    key: a.key,
+                    frames: currentScene.anims.generateFrameNumbers(a.tex, { start: 0, end: Math.min(a.end, maxF) }),
+                    frameRate: a.rate,
+                    repeat: a.rep
+                });
+            }
+        });
+
+        // 1. SPREAD-OUT MULTI-TIER FLOATING ISLANDS WITH STEEL UNDER-GIRDERS
+        const panelTex = (currentScene.textures.exists('tech_panel') && currentScene.textures.get('tech_panel').key !== '__MISSING') ? 'tech_panel' : 'floorTile';
+
+        const floatingIslands = [
+            { x: 420,  y: 285, w: 260 },
+            { x: 860,  y: 210, w: 240 },
+            { x: 1380, y: 295, w: 280 },
+            { x: 1860, y: 185, w: 260 },
+            { x: 2380, y: 275, w: 300 },
+            { x: 2920, y: 195, w: 260 },
+            { x: 3440, y: 290, w: 280 },
+            { x: 3980, y: 205, w: 260 },
+            { x: 4520, y: 285, w: 300 },
+            { x: 5080, y: 215, w: 280 }
+        ];
+        floatingIslands.forEach(isl => {
+            // Structural steel under-girder & end caps so islands look like anchored Outpost catwalks
+            let girder = currentScene.add.rectangle(isl.x, isl.y + 16, isl.w - 12, 8, 0x1b2026, 0.92).setDepth(8);
+            girder.setStrokeStyle(1, 0x3b444e, 0.8);
+            let leftCap = currentScene.add.rectangle(isl.x - isl.w / 2 + 4, isl.y + 4, 8, 34, 0x262d35).setDepth(10);
+            let rightCap = currentScene.add.rectangle(isl.x + isl.w / 2 - 4, isl.y + 4, 8, 34, 0x262d35).setDepth(10);
+
+            let p = currentScene.add.tileSprite(isl.x, isl.y, isl.w, 32, 'floorTile').setDepth(9);
+            platforms.add(p);
+        });
+
+        // 2. STORYLINE-MATCHED OBSTACLES: Armored Cargo Bulkheads, Pneumatic Floor Vents & Containment Trenches
+        function addBlastBarricade(bx, by, bh) {
+            // Solid physics collider
+            let wall = currentScene.add.rectangle(bx, by, 30, bh, 0x1b2026, 0).setDepth(11);
+            currentScene.physics.add.existing(wall, true);
+            brObstaclesGroup.add(wall);
+
+            // Textured steel deck core using existing floor/lab tile artwork
+            let coreTile = currentScene.add.tileSprite(bx, by, 26, bh - 4, panelTex).setDepth(11);
+            coreTile.setTint(0x9aa6b2);
+
+            // Heavy riveted gunmetal framing & horizontal blast ribs
+            let frame = currentScene.add.rectangle(bx, by, 30, bh, 0x000000, 0).setDepth(12);
+            frame.setStrokeStyle(2, 0x2c343d, 1);
+            let topCap = currentScene.add.rectangle(bx, by - bh / 2 + 3, 32, 6, 0x38414c).setDepth(12);
+            let botCap = currentScene.add.rectangle(bx, by + bh / 2 - 3, 32, 6, 0x38414c).setDepth(12);
+            let midRib = currentScene.add.rectangle(bx, by, 28, 4, 0x232931).setDepth(12);
+            // Subtle muted amber stencil mark (easy on the eyes)
+            let mark = currentScene.add.rectangle(bx, by - 8, 12, 3, 0xb87324, 0.85).setDepth(12);
+        }
+
+        function addKineticJumpPad(jx, jy) {
+            // Recessed dark steel pneumatic floor grate
+            let housing = currentScene.add.rectangle(jx, jy + 1, 50, 10, 0x1d232a).setDepth(11);
+            housing.setStrokeStyle(2, 0x45505c, 1);
+            currentScene.physics.add.existing(housing, true);
+            brJumpPadsGroup.add(housing);
+
+            // Grate slats & soft teal vent core
+            let ventCore = currentScene.add.rectangle(jx, jy, 38, 4, 0x3a7d8c, 0.85).setDepth(12);
+            [-12, 0, 12].forEach(ox => {
+                currentScene.add.rectangle(jx + ox, jy, 2, 8, 0x15191f).setDepth(12);
+            });
+
+            // Subtle rising steam/ion wisps so the vent reads naturally in the environment
+            currentScene.time.addEvent({
+                delay: 520,
+                loop: true,
+                callback: () => {
+                    if (!housing || !housing.active) return;
+                    let wx = jx + Phaser.Math.Between(-14, 14);
+                    let wisp = currentScene.add.circle(wx, jy - 4, Phaser.Math.Between(2, 3), 0x88bac4, 0.45).setDepth(12);
+                    currentScene.tweens.add({
+                        targets: wisp,
+                        y: jy - 26,
+                        alpha: 0,
+                        scale: 1.5,
+                        duration: 550,
+                        onComplete: () => wisp.destroy()
+                    });
+                }
+            });
+        }
+
+        function addHazardTrench(startX, endX) {
+            let w = endX - startX;
+            let cx = startX + w / 2;
+            let zone = currentScene.add.rectangle(cx, 380, w, 20, 0x000000, 0);
+            currentScene.physics.add.existing(zone, true);
+            brHazardsGroup.add(zone);
+
+            // Riveted steel retaining bulkheads framing both ends of the trench
+            [startX - 5, endX + 5].forEach(wx => {
+                let bulkhead = currentScene.add.rectangle(wx, 378, 12, 34, 0x242b33).setDepth(11);
+                bulkhead.setStrokeStyle(2, 0x434e59, 1);
+            });
+
+            let g = currentScene.add.graphics().setDepth(9);
+            brHazardLayers.push({ g: g, startX: startX, width: w });
+
+            // Occasional subtle molten embers rising from the slag trench
+            currentScene.time.addEvent({
+                delay: 480,
+                loop: true,
+                callback: () => {
+                    let ex = Phaser.Math.Between(startX + 12, endX - 12);
+                    let ember = currentScene.add.circle(ex, 374, 2, 0xd96b27, 0.75).setDepth(10);
+                    currentScene.tweens.add({
+                        targets: ember,
+                        y: 348,
+                        x: ex + Phaser.Math.Between(-10, 10),
+                        alpha: 0,
+                        duration: 650,
+                        onComplete: () => ember.destroy()
+                    });
+                }
+            });
+        }
+
+        // Place Armored Bulkheads across ground sectors and wide floating islands
+        [
+            { x: 620,  y: 348, h: 52 },
+            { x: 1380, y: 253, h: 48 },
+            { x: 1620, y: 348, h: 52 },
+            { x: 2380, y: 233, h: 48 },
+            { x: 2680, y: 348, h: 52 },
+            { x: 3440, y: 248, h: 48 },
+            { x: 3740, y: 348, h: 52 },
+            { x: 4520, y: 243, h: 48 },
+            { x: 4820, y: 348, h: 52 }
+        ].forEach(b => addBlastBarricade(b.x, b.y, b.h));
+
+        // Place Recessed Pneumatic Floor Vents to launch players & AI onto high floating islands
+        [720, 1720, 2780, 3840, 4920].forEach(jx => addKineticJumpPad(jx, 370));
+
+        // Place Riveted Molten Slag Containment Trenches in low valleys
+        addHazardTrench(1050, 1230);
+        addHazardTrench(2080, 2260);
+        addHazardTrench(3120, 3300);
+        addHazardTrench(4180, 4360);
+
+        currentScene.physics.add.collider(player, brObstaclesGroup);
+        currentScene.physics.add.collider(enemiesGroup, brObstaclesGroup);
+        currentScene.physics.add.collider(grenadesGroup, brObstaclesGroup);
+        currentScene.physics.add.collider(brPodsGroup, [platforms, brObstaclesGroup]);
+
+        if (typeof playerProjectiles !== 'undefined' && playerProjectiles) {
+            currentScene.physics.add.collider(playerProjectiles, brObstaclesGroup, (proj) => {
+                let spark = currentScene.add.circle(proj.x, proj.y, 8, 0x00ffff, 0.85).setDepth(20);
+                currentScene.tweens.add({ targets: spark, scale: 1.8, alpha: 0, duration: 150, onComplete: () => spark.destroy() });
+                proj.destroy();
+            });
+        }
+        currentScene.physics.add.collider(enemyProjectiles, brObstaclesGroup, (proj) => {
+            let spark = currentScene.add.circle(proj.x, proj.y, 8, 0xffaa00, 0.85).setDepth(20);
+            currentScene.tweens.add({ targets: spark, scale: 1.8, alpha: 0, duration: 150, onComplete: () => spark.destroy() });
+            proj.destroy();
+        });
+
+        currentScene.physics.add.overlap(player, brJumpPadsGroup, () => {
+            if (player.body.velocity.y >= -100) {
+                player.body.setVelocityY(-640);
+                jumps = 1;
+                if (typeof actionText !== 'undefined' && actionText) actionText.setText('KINETIC BOOST!');
+            }
+        });
+
+        currentScene.physics.add.overlap(enemiesGroup, brJumpPadsGroup, (en) => {
+            if (en && en.active && en.body && en.body.velocity.y >= -100) {
+                en.body.setVelocityY(-610);
+            }
+        });
+
+        currentScene.physics.add.overlap(player, brHazardsGroup, () => {
+            if (playerHealth > 0 && !isInvincible) {
+                if (typeof spawnDamageText === 'function') spawnDamageText(player.x, player.y - 25, 'SLAG BURN!', true, true);
+                playerTakeDamage(28, player.x);
+                player.body.setVelocityY(-440);
+                isInvincible = true;
+                currentScene.time.delayedCall(650, () => { isInvincible = false; });
+            }
+        });
+
+        // 3. REALISTIC METALLIC "NT" SUPPLY PODS (Lootable by Player, Grunts, Rivals & Android Boss!)
+        function spawnNtSupplyPod(dropX, dropY) {
+            const podTypes = [
+                { type: 'apex',   led: 0xffaa00, ultKey: 'Plasma_Devastator',       label: 'PLASMA DEVASTATOR' },
+                { type: 'apex',   led: 0xaa00ff, ultKey: 'Singularity_Cannon',      label: 'SINGULARITY CANNON' },
+                { type: 'apex',   led: 0x00ffff, ultKey: 'Arc_Lightning_Projector', label: 'ARC-LIGHTNING PROJECTOR' },
+                { type: 'health', led: 0x00ff44, label: 'MEDKIT +40 HP' },
+                { type: 'armor',  led: 0x00bbff, label: 'KEVLAR PLATING' },
+                { type: 'speed',  led: 0xffee00, label: 'OVERDRIVE SPEED' }
+            ];
+            let spec = podTypes[Phaser.Math.Between(0, podTypes.length - 1)];
+
+            // Multi-layered metallic military drop capsule with stenciled "NT" (no floating header text)
+            let pod = currentScene.add.container(dropX, dropY).setDepth(13);
+            let outerHull = currentScene.add.rectangle(0, 0, 32, 36, 0x1e242b);
+            outerHull.setStrokeStyle(2, 0x6b7785, 1);
+            let topCap = currentScene.add.rectangle(0, -14, 28, 6, 0x3b444f);
+            let botCap = currentScene.add.rectangle(0, 14, 28, 6, 0x3b444f);
+            let ledStrip = currentScene.add.rectangle(0, -6, 22, 4, spec.led);
+            let ntStencil = currentScene.add.text(0, 5, 'NT', {
+                fontSize: '11px', fill: '#cfd8dc', fontFamily: 'monospace', fontStyle: 'bold'
+            }).setOrigin(0.5);
+
+            pod.add([outerHull, topCap, botCap, ledStrip, ntStencil]);
+            currentScene.physics.add.existing(pod);
+            pod.body.setSize(32, 36);
+            pod.body.setOffset(-16, -18);
+            pod.body.setBounce(0.25);
+            pod.body.setCollideWorldBounds(true);
+            pod.podSpec = spec;
+            brPodsGroup.add(pod);
+
+            // Subtle LED pulse
+            currentScene.tweens.add({ targets: ledStrip, alpha: 0.35, yoyo: true, repeat: -1, duration: 500 });
+        }
+
+        // Apply NT Supply Pod buff to the PLAYER
+        currentScene.physics.add.overlap(player, brPodsGroup, (p, pod) => {
+            if (!pod || !pod.active || !pod.podSpec) return;
+            let spec = pod.podSpec;
+            let px = pod.x, py = pod.y;
+            pod.destroy();
+
+            let ring = currentScene.add.circle(px, py, 24, spec.led, 0.75).setDepth(22);
+            currentScene.tweens.add({ targets: ring, scale: 2.2, alpha: 0, duration: 280, onComplete: () => ring.destroy() });
+
+            if (spec.type === 'apex') {
+                activeCharDef.gun2 = spec.ultKey;
+                usingPrimaryGun = false;
+                activeGun = gunArmory[spec.ultKey] || activeGun;
+                gunText.setText('Gun: ' + activeGun.name);
+                if (typeof showCenterMessage === 'function') showCenterMessage('SCAVENGED: ' + spec.label, '#00ffff');
+            } else if (spec.type === 'health') {
+                playerHealth = Math.min(typeof maxPlayerHealth !== 'undefined' ? maxPlayerHealth : 100, playerHealth + 40);
+                if (typeof showCenterMessage === 'function') showCenterMessage('NT MEDKIT: +40 HP', '#00ff44');
+            } else if (spec.type === 'armor') {
+                playerHealth = Math.min((typeof maxPlayerHealth !== 'undefined' ? maxPlayerHealth : 100) + 35, playerHealth + 35);
+                if (typeof showCenterMessage === 'function') showCenterMessage('NT ARMOR REINFORCED!', '#00bbff');
+            } else if (spec.type === 'speed') {
+                player.brSpeedBoost = true;
+                player.setTint(0xffee00);
+                if (typeof showCenterMessage === 'function') showCenterMessage('NT OVERDRIVE SPEED!', '#ffee00');
+                currentScene.time.delayedCall(6000, () => {
+                    player.brSpeedBoost = false;
+                    if (player && player.active) player.clearTint();
+                });
+            }
+        });
+
+        // Apply NT Supply Pod buff to ENEMY GRUNTS, RIVALS & THE LEVEL 4 ANDROID BOSS!
+        currentScene.physics.add.overlap(enemiesGroup, brPodsGroup, (enemy, pod) => {
+            if (!enemy || !enemy.active || !enemy.enemyData || enemy.enemyData.state === 'dead') return;
+            if (!pod || !pod.active || !pod.podSpec) return;
+            let spec = pod.podSpec;
+            let px = pod.x, py = pod.y;
+            pod.destroy();
+
+            let isBoss = !!enemy.enemyData.isBoss;
+            let unitLabel = isBoss ? 'PROTOTYPE ANDROID' : 'RIVAL COMBATANT';
+
+            let ring = currentScene.add.circle(px, py, 28, spec.led, 0.85).setDepth(22);
+            currentScene.tweens.add({ targets: ring, scale: 2.5, alpha: 0, duration: 320, onComplete: () => ring.destroy() });
+
+            if (spec.type === 'apex') {
+                enemy.enemyData.apexWeapon = spec.ultKey;
+                enemy.enemyData.apexColor = spec.led;
+                if (enemy.setTint) enemy.setTint(spec.led);
+                if (typeof showCenterMessage === 'function') {
+                    showCenterMessage(unitLabel + ' GRABBED ' + spec.label + '!', '#ff5500');
+                }
+            } else if (spec.type === 'health') {
+                let heal = isBoss ? 250 : 40;
+                enemy.enemyData.hp = Math.min(enemy.enemyData.maxHp, enemy.enemyData.hp + heal);
+                if (typeof spawnDamageText === 'function') spawnDamageText(enemy.x, enemy.y - 35, '+' + heal + ' HP', false, false);
+            } else if (spec.type === 'armor') {
+                let arm = isBoss ? 150 : 30;
+                enemy.enemyData.armor = Math.min(enemy.enemyData.maxArmor, enemy.enemyData.armor + arm);
+                if (typeof spawnDamageText === 'function') spawnDamageText(enemy.x, enemy.y - 35, '+' + arm + ' ARMOR', false, false);
+            } else if (spec.type === 'speed') {
+                enemy.enemyData.speedMult = 1.5;
+                if (enemy.setTint) enemy.setTint(0xffee00);
+                currentScene.time.delayedCall(6000, () => {
+                    if (enemy && enemy.active && enemy.enemyData) {
+                        enemy.enemyData.speedMult = 1.0;
+                        if (enemy.clearTint) enemy.clearTint();
+                    }
+                });
+            }
+        });
+
+        // Initial spread-out Supply Pods across the 5,600px map + air-drop timer every 9 seconds
+        [520, 1280, 2020, 2840, 3620, 4420, 5150].forEach(sx => spawnNtSupplyPod(sx, 70));
+        currentScene.time.addEvent({
+            delay: 9000,
+            loop: true,
+            callback: () => {
+                if (brEnded || brPodsGroup.countActive(true) >= 9) return;
+                let dropX = Phaser.Math.Between(250, 5350);
+                spawnNtSupplyPod(dropX, 40);
+            }
+        });
+
+        // 4. SPAWN SPREAD-OUT RIVAL COMBATANTS (Natural Sprite Colors, No Artificial Tints)
+        [680, 1340, 1920, 2450, 3020, 3560, 4120, 4680, 5240].forEach(rx => {
+            spawnEnemyAt(rx, 140);
+            let list = enemiesGroup.getChildren();
+            let rival = list[list.length - 1];
+            if (rival && rival.enemyData) {
+                rival.enemyData.hp = 85;
+                rival.enemyData.maxHp = 85;
+                rival.enemyData.armor = 30;
+                rival.enemyData.maxArmor = 30;
+                rival.enemyData.speedMult = 1.0;
+                rival.clearTint();
+            }
+        });
+
+        // 5. AIR-DROP THE LEVEL 4 PROTOTYPE ANDROID BOSS INTO THE BATTLE ROYALE ARENA
+        function spawnBrAndroidBoss() {
+            if (brAndroidSpawned || brEnded) return;
+            brAndroidSpawned = true;
+            let dropX = Phaser.Math.Clamp(player.x + 420, 600, 5000);
+            brAndroidBoss = currentScene.physics.add.sprite(dropX, 60, 'boss_idle');
+            brAndroidBoss.setScale(2.1);
+            brAndroidBoss.body.setSize(30, 65);
+            brAndroidBoss.body.setOffset(25, 15);
+            brAndroidBoss.body.setCollideWorldBounds(true);
+            brAndroidBoss.enemyData = {
+                isBoss: true,
+                hp: 1400,
+                maxHp: 1400,
+                armor: 450,
+                maxArmor: 450,
+                state: 'chase',
+                isStunned: false,
+                actionTimer: 0,
+                lastShot: 0,
+                lastMelee: 0,
+                speedMult: 1.0,
+                apexWeapon: null
+            };
+            enemiesGroup.add(brAndroidBoss);
+            if (currentScene.anims.exists('br_boss_run')) brAndroidBoss.anims.play('br_boss_run', true);
+            if (typeof showCenterMessage === 'function') {
+                showCenterMessage('WARNING: PROTOTYPE ANDROID DROPPED IN!', '#ff00ff');
+            }
+        }
+
+        currentScene.time.delayedCall(6000, spawnBrAndroidBoss);
+
+        // 6. BATTLE ROYALE LIVE AI, POD-RACING, ANDROID BOSS LOOP & VICTORY CHECKER
+        let brStatusBanner = currentScene.add.text(400, 90, 'HOSTILES REMAINING: 10', {
+            fontSize: '15px', fill: '#00ffff', fontStyle: 'bold', backgroundColor: '#000000'
+        }).setOrigin(0.5).setScrollFactor(0).setDepth(30);
+
+        currentScene.time.addEvent({
+            delay: 40,
+            loop: true,
+            callback: () => {
+                if (brEnded) return;
+                let now = currentScene.time.now;
+
+                // Speed boost upkeep for player
+                if (player && player.brSpeedBoost && player.body) {
+                    if (joyStickLeft.left) player.body.setVelocityX(-390);
+                    else if (joyStickLeft.right) player.body.setVelocityX(390);
+                }
+
+                // Render low-glare industrial molten slag inside containment trenches
+                brHazardLayers.forEach(layer => {
+                    let g = layer.g;
+                    g.clear();
+                    g.fillStyle(0x260c05, 0.96).fillRect(layer.startX, 372, layer.width, 28);
+                    g.fillStyle(0x7a2810, 0.90).beginPath().moveTo(layer.startX, 400);
+                    for (let x = layer.startX; x <= layer.startX + layer.width; x += 8) {
+                        let wy = 371 + Math.sin((x * 0.05) + (now * 0.003)) * 2.5;
+                        g.lineTo(x, wy);
+                    }
+                    g.lineTo(layer.startX + layer.width, 400).closePath().fillPath();
+                    g.lineStyle(1.5, 0xc45824, 0.85).beginPath();
+                    for (let x = layer.startX; x <= layer.startX + layer.width; x += 8) {
+                        let wy = 371 + Math.sin((x * 0.05) + (now * 0.003)) * 2.5;
+                        if (x === layer.startX) g.moveTo(x, wy); else g.lineTo(x, wy);
+                    }
+                    g.strokePath();
+                });
+
+                // Make Enemy Grunts race toward nearby NT Supply Pods & fire Apex projectiles if armed!
+                let aliveEnemies = 0;
+                enemiesGroup.getChildren().forEach(en => {
+                    if (!en || !en.active || !en.enemyData || en.enemyData.state === 'dead') return;
+                    aliveEnemies++;
+
+                    if (!en.enemyData.isBoss) {
+                        // Check if an unclaimed NT Supply Pod is within 240px — race to grab it!
+                        let closestPod = null, bestPodDist = 240;
+                        brPodsGroup.getChildren().forEach(pod => {
+                            if (pod && pod.active) {
+                                let d = Phaser.Math.Distance.Between(en.x, en.y, pod.x, pod.y);
+                                if (d < bestPodDist) { bestPodDist = d; closestPod = pod; }
+                            }
+                        });
+                        if (closestPod && !en.enemyData.isStunned) {
+                            let pDir = (closestPod.x > en.x) ? 1 : -1;
+                            en.body.setVelocityX(145 * (en.enemyData.speedMult || 1.0) * pDir);
+                            en.setFlipX(pDir === -1);
+                            if ((en.body.blocked.left || en.body.blocked.right || closestPod.y < en.y - 35) && en.body.touching.down) {
+                                en.body.setVelocityY(-430);
+                            }
+                        }
+
+                        // If this Rival grabbed an Apex Weapon pod, fire Apex blasts at the player!
+                        if (en.enemyData.apexWeapon && playerHealth > 0) {
+                            en.enemyData.lastApexShot = en.enemyData.lastApexShot || 0;
+                            let dPlayer = Phaser.Math.Distance.Between(en.x, en.y, player.x, player.y);
+                            if (dPlayer < 450 && now > en.enemyData.lastApexShot + 1100) {
+                                en.enemyData.lastApexShot = now;
+                                let dir = (player.x > en.x) ? 1 : -1;
+                                let col = en.enemyData.apexColor || 0xff4500;
+                                let bolt = (en.enemyData.apexWeapon === 'Singularity_Cannon')
+                                    ? currentScene.add.circle(en.x + dir * 24, en.y, 10, 0x15002b).setStrokeStyle(3, 0xaa00ff, 1)
+                                    : currentScene.add.rectangle(en.x + dir * 24, en.y, 20, 6, col);
+                                currentScene.physics.add.existing(bolt);
+                                enemyProjectiles.add(bolt);
+                                bolt.body.setAllowGravity(false);
+                                bolt.body.setVelocityX(dir * 620);
+                                bolt.dmg = 22;
+                                currentScene.time.delayedCall(1800, () => { if (bolt.active) bolt.destroy(); });
+                            }
+                        }
+                    }
+                });
+
+                // Update Level 4 Prototype Android Boss AI (Chase, Jump, Run-Shoot, Pod-Racing & Apex Fire)
+                if (brAndroidBoss && brAndroidBoss.active && brAndroidBoss.enemyData && brAndroidBoss.enemyData.state !== 'dead') {
+                    let bData = brAndroidBoss.enemyData;
+                    let targetX = player.x;
+
+                    // If an NT Supply Pod is within 280px of the Android Boss, he prioritizes grabbing it!
+                    let bossTargetPod = null, bestBossPodDist = 280;
+                    brPodsGroup.getChildren().forEach(pod => {
+                        if (pod && pod.active) {
+                            let d = Phaser.Math.Distance.Between(brAndroidBoss.x, brAndroidBoss.y, pod.x, pod.y);
+                            if (d < bestBossPodDist) { bestBossPodDist = d; bossTargetPod = pod; }
+                        }
+                    });
+                    if (bossTargetPod) targetX = bossTargetPod.x;
+
+                    let distToTarget = Math.abs(brAndroidBoss.x - targetX);
+                    let bossDir = (targetX > brAndroidBoss.x) ? 1 : -1;
+                    let spdMult = bData.speedMult || 1.0;
+
+                    if (bData.state !== 'jump') brAndroidBoss.setFlipX(bossDir === -1);
+
+                    if (bData.state === 'jump') {
+                        if (brAndroidBoss.body.blocked.down && brAndroidBoss.body.velocity.y >= 0) {
+                            bData.state = 'chase';
+                            brAndroidBoss.body.setVelocityX(0);
+                            bData.actionTimer = now + 200;
+                        }
+                    }
+
+                    if (now > bData.actionTimer && bData.state !== 'jump' && brAndroidBoss.body.blocked.down) {
+                        let r = Math.random();
+                        if (!bossTargetPod && distToTarget < 190 && r < 0.5) {
+                            bData.state = 'jump';
+                            brAndroidBoss.body.setVelocityY(-540);
+                            brAndroidBoss.body.setVelocityX(bossDir * -380 * spdMult);
+                            if (currentScene.anims.exists('br_boss_jump')) brAndroidBoss.anims.play('br_boss_jump', true);
+                            bData.actionTimer = now + 2600;
+                        } else if (distToTarget > 260 || r < 0.45) {
+                            bData.state = 'run_gun';
+                            if (currentScene.anims.exists('br_boss_run_shot')) brAndroidBoss.anims.play('br_boss_run_shot', true);
+                            bData.actionTimer = now + 1800;
+                        } else {
+                            bData.state = 'chase';
+                            if (currentScene.anims.exists('br_boss_run')) brAndroidBoss.anims.play('br_boss_run', true);
+                            bData.actionTimer = now + 1400;
+                        }
+                    }
+
+                    // Jump over Steel Blast Barricades if blocked while chasing
+                    if ((brAndroidBoss.body.blocked.left || brAndroidBoss.body.blocked.right) && brAndroidBoss.body.blocked.down) {
+                        brAndroidBoss.body.setVelocityY(-520);
+                    }
+
+                    if (bData.state === 'chase') {
+                        brAndroidBoss.body.setVelocityX(bossDir * 265 * spdMult);
+                    } else if (bData.state === 'run_gun') {
+                        brAndroidBoss.body.setVelocityX(bossDir * 175 * spdMult);
+                        if (now > bData.lastShot + 340 && playerHealth > 0) {
+                            bData.lastShot = now;
+                            let pDir = (player.x > brAndroidBoss.x) ? 1 : -1;
+                            let proj;
+                            if (bData.apexWeapon === 'Singularity_Cannon') {
+                                proj = currentScene.add.circle(brAndroidBoss.x + pDir * 40, brAndroidBoss.y - 15, 11, 0x15002b).setStrokeStyle(3, 0xaa00ff, 1);
+                            } else if (bData.apexWeapon === 'Plasma_Devastator') {
+                                proj = currentScene.add.rectangle(brAndroidBoss.x + pDir * 40, brAndroidBoss.y - 15, 24, 8, 0xff4500).setStrokeStyle(2, 0xffdd00, 1);
+                            } else if (bData.apexWeapon === 'Arc_Lightning_Projector') {
+                                proj = currentScene.add.rectangle(brAndroidBoss.x + pDir * 40, brAndroidBoss.y - 15, 26, 4, 0x00ffff).setStrokeStyle(1, 0xffffff, 1);
+                            } else {
+                                proj = currentScene.add.rectangle(brAndroidBoss.x + pDir * 40, brAndroidBoss.y - 15, 20, 6, 0xff00ff);
+                            }
+                            currentScene.physics.add.existing(proj);
+                            enemyProjectiles.add(proj);
+                            proj.body.setAllowGravity(false);
+                            proj.body.setVelocityX(pDir * 780);
+                            proj.dmg = bData.apexWeapon ? 28 : 20;
+                            currentScene.time.delayedCall(2000, () => { if (proj.active) proj.destroy(); });
+                        }
+                    }
+
+                    // Contact damage from Prototype Android Boss
+                    if (Phaser.Geom.Intersects.RectangleToRectangle(brAndroidBoss.getBounds(), player.getBounds()) && playerHealth > 0) {
+                        if (now > bData.lastMelee + 1000) {
+                            playerTakeDamage(28, brAndroidBoss.x);
+                            bData.lastMelee = now;
+                        }
+                    }
+                }
+
+                brStatusBanner.setText('HOSTILES REMAINING: ' + aliveEnemies);
+
+                if (brAndroidSpawned && aliveEnemies === 0 && !brEnded && playerHealth > 0) {
+                    brEnded = true;
+                    if (typeof showCenterMessage === 'function') showCenterMessage('VICTORY ROYALE! +1000 CR', '#00ffff');
+                    currentScene.time.delayedCall(2800, () => {
+                        window.location.href = 'debrief.html?status=win&mode=battleroyale&score=' + score;
+                    });
+                }
+            }
+        });
+
+        
+        
+        
+        // --- OPERATOR CALLSIGN HUD & CHARACTER NAMEPLATE ---
+        let opCallsign = (localStorage.getItem('nt_username') || 'VANGUARD_OP').toUpperCase();
+        let operatorHudText = currentScene.add.text(10, 78, 'OP: ' + opCallsign, {
+            fontSize: '13px', fill: '#00ffcc', fontStyle: 'bold', backgroundColor: '#000000'
+        }).setScrollFactor(0).setDepth(30);
+        uiElements.push(operatorHudText);
+
+        let playerCallsignTag = currentScene.add.text(player.x, player.y - 52, opCallsign, {
+            fontSize: '11px', fill: '#00ffcc', fontStyle: 'bold', stroke: '#000000', strokeThickness: 3
+        }).setOrigin(0.5).setDepth(15);
+
+        currentScene.events.on('update', () => {
+            if (player && player.active && playerCallsignTag && playerCallsignTag.active) {
+                playerCallsignTag.setPosition(player.x, player.y - 52);
+                playerCallsignTag.setVisible(playerHealth > 0 && !isSpawning);
+            }
+        });
+
+        applyCharacterLoadout();
+
+    
+    }
+
+    function playAnim(animSuffix) { player.anims.play(`${activeCharDef.spriteKey}_${animSuffix}`, true); }
+
+    function showCenterMessage(text, color) {
+        centerMsgText.setText(text); centerMsgText.setFill(color); centerMsgText.setAlpha(1);
+        currentScene.tweens.add({ targets: centerMsgText, alpha: 0, delay: 2000, duration: 1000 });
+    }
+
+    // --- UPGRADED GRUNT SPAWN: CENTERED 18x37 HITBOX ---
+    function spawnEnemyAt(x, y) {
+        let enemy = currentScene.physics.add.sprite(x, y, 'grunt');
+        enemy.setScale(2);
+        enemy.body.setCollideWorldBounds(true);
+        enemy.body.setSize(18, 37);
+        enemy.body.setOffset(19, 0);
+
+        let hitbox = currentScene.add.rectangle(-100, -100, 30, 30, 0xffffff).setAlpha(0);
+        currentScene.physics.add.existing(hitbox);
+        hitbox.body.setAllowGravity(false);
+
+        let barGraphics = currentScene.add.graphics().setDepth(10);
+        enemy.enemyData = { isBoss: false, hp: 60, maxHp: 60, armor: 20, maxArmor: 20, state: 'idle', canAttack: true, isStunned: false, hitbox: hitbox, bars: barGraphics, hasJumped: false };
+        enemiesGroup.add(enemy);
+    }
+
+    
+    // --- WEAPON KEY RESOLVER & 3RD CHARACTER DUPLICATE-SLOT GUARD ---
+    function resolveGunFromArmory(key, fallbackKey) {
+        if (key && gunArmory[key]) return gunArmory[key];
+        if (key) {
+            let noUnderscore = key.replace(/_/g, '');
+            if (gunArmory[noUnderscore]) return gunArmory[noUnderscore];
+            let withSpace = key.replace(/_/g, ' ');
+            if (gunArmory[withSpace]) return gunArmory[withSpace];
+            let lower = key.toLowerCase();
+            for (let k in gunArmory) {
+                if (k.toLowerCase() === lower || gunArmory[k].name.toLowerCase() === lower.replace(/_/g, ' ')) {
+                    return gunArmory[k];
+                }
+            }
+        }
+        return gunArmory[fallbackKey] || gunArmory['Shotgun'] || gunArmory['Rifle'];
+    }
+
+    function ensureDistinctCharacterGuns(charDef, rosterIdx) {
+        if (!charDef) return;
+        if (!charDef.gun1) charDef.gun1 = (rosterIdx === 2) ? 'Shotgun' : 'Rifle';
+        if (!charDef.gun2 || charDef.gun2 === 'locked') {
+            charDef.gun2 = (rosterIdx === 2 || charDef.spriteKey === 'heavy') ? 'Rocket' : ((rosterIdx === 1 || charDef.spriteKey === 'recon') ? 'Sniper' : 'Shotgun');
+        }
+        let g1 = resolveGunFromArmory(charDef.gun1, 'Rifle');
+        let g2 = resolveGunFromArmory(charDef.gun2, 'Shotgun');
+        if (g1 && g2 && g1.name === g2.name) {
+            if (charDef.spriteKey === 'heavy' || rosterIdx === 2) {
+                charDef.gun2 = (g1.name === 'RPG Launcher') ? 'Rifle' : 'Rocket';
+            } else if (charDef.spriteKey === 'recon' || rosterIdx === 1) {
+                charDef.gun2 = (g1.name === 'Heavy Sniper') ? 'Shotgun' : 'Sniper';
+            } else {
+                charDef.gun2 = (g1.name === 'Pump Shotgun') ? 'Rifle' : 'Shotgun';
+            }
+        }
+    }
+
+    function applyCharacterLoadout() {
+        if (currentRosterIndex >= playerRoster.length) currentRosterIndex = playerRoster.length - 1;
+        activeCharDef = playerRoster[currentRosterIndex] || playerRoster[0];
+
+        // Public Economy Lock Guard: prevent using locked APEX firearms or ULT drones unless unlocked or in Founder mode
+        if (localStorage.getItem('nt_economy_mode') !== 'founder') {
+            let uItems = [];
+            try { uItems = JSON.parse(localStorage.getItem('nt_unlocked_items') || '[]'); } catch (e) {}
+            const lockedApex = ['Plasma_Devastator', 'PlasmaDevastator', 'plasma_devastator', 'Singularity_Cannon', 'SingularityCannon', 'singularity_cannon', 'Arc_Lightning_Projector', 'ArcLightningProjector', 'arc_lightning_projector'];
+            if (activeCharDef && lockedApex.includes(activeCharDef.gun2) && !uItems.includes(activeCharDef.gun2)) {
+                activeCharDef.gun2 = (activeCharDef.spriteKey === 'heavy') ? 'Rocket' : ((activeCharDef.spriteKey === 'recon') ? 'Sniper' : 'Shotgun');
+            }
+            if (activeCharDef && (activeCharDef.ultUnit === 'ult_pyro' || activeCharDef.ultUnit === 'ult_tesla') && !uItems.includes(activeCharDef.ultUnit)) {
+                activeCharDef.ultUnit = 'drone_laser';
+                localStorage.setItem('nt_ult_unit', 'drone_laser');
+            }
+        }
+
+        ensureDistinctCharacterGuns(activeCharDef, currentRosterIndex);
+        player.clearTint();
+        player.setTexture(activeCharDef.spriteKey);
+        currentWeaponIndex = weaponKeys.indexOf(activeCharDef.melee);
+        activeWeapon = weaponArmory[activeCharDef.melee] || weaponArmory['Knife'];
+        usingPrimaryGun = true;
+        activeGun = resolveGunFromArmory(activeCharDef.gun1, 'Rifle');
+        playerHealth = typeof maxPlayerHealth !== 'undefined' ? maxPlayerHealth : 100;
+        currentOrdnanceAmmo = activeOrdnance.maxAmmo;
+        isSpawning = false;
+        isAttacking = false;
+        isBlocking = false;
+        isDashing = false;
+        canDash = true;
+        meleeText.setText('Melee: ' + activeWeapon.name);
+        gunText.setText('Gun: ' + activeGun.name);
+        rosterText.setText('TEAM: ' + (playerRoster.length - currentRosterIndex) + ' LIVES');
+        actionText.setText(activeCharDef.name + ' DROPS IN!');
+        updateUI();
+    }
+
+    function spawnNextCharacter() {
+        if (currentRosterIndex >= 3) return;
+        isSpawning = true; isInvincible = true;
+        player.x = currentScene.cameras.main.scrollX + 100; player.y = -50; player.body.setVelocityY(800);
+        applyCharacterLoadout();
+        player.setAlpha(0.5);
+        currentScene.time.delayedCall(1500, () => { isInvincible = false; player.setAlpha(1); actionText.setText('Ready'); });
+    }
+
+    function spawnDamageText(x, y, amount, isCritical = false, isPlayerHit = false) {
+        let fontSize = isCritical ? '26px' : '16px'; let color = isPlayerHit ? '#ff3333' : '#ffdd00';
+        let floatText = currentScene.add.text(x, y, Math.round(amount).toString(), { fontSize: fontSize, fill: color, fontStyle: 'bold', stroke: '#000000', strokeThickness: 4 }).setOrigin(0.5).setDepth(25);
+        currentScene.tweens.add({ targets: floatText, x: floatText.x + Phaser.Math.Between(-25, 25), y: floatText.y - 60, alpha: 0, duration: 900, ease: 'Cubic.easeOut', onComplete: () => floatText.destroy() });
+    }
+
+    function drawWhipFX(isHeavy) {
+        let slashGraphic = currentScene.add.graphics();
+        slashGraphic.lineStyle(isHeavy ? 10 : 4, activeWeapon.color, 1);
+        slashGraphic.beginPath();
+        let whipLength = (facingDirection === 0) ? activeWeapon.reach : -activeWeapon.reach;
+        let startY = player.y - 5;
+        slashGraphic.moveTo(player.x, startY);
+        slashGraphic.lineTo(player.x + whipLength * 0.4, startY - 15);
+        slashGraphic.lineTo(player.x + whipLength * 0.8, startY + 10);
+        slashGraphic.lineTo(player.x + whipLength, startY);
+        slashGraphic.strokePath();
+        let crack = currentScene.add.circle(player.x + whipLength, startY, isHeavy ? 25 : 12, 0xffffff, 0.9);
+        currentScene.tweens.add({ targets: crack, scale: 1.5, alpha: 0, duration: 150, onComplete: () => crack.destroy() });
+        currentScene.tweens.add({ targets: slashGraphic, alpha: 0, duration: 150, onComplete: () => slashGraphic.destroy() });
+    }
+
+    function executeHeavyAttack() {
+        isAttacking = true; inputBuffered = false; canCancel = false;
+        if (attackRecoveryTimer) attackRecoveryTimer.remove(); if (attackActiveTimer) attackActiveTimer.remove();
+        actionText.setText(`WINDUP: ${activeWeapon.name}!`);
+
+        if (activeWeapon.name === 'Energy Whip') playAnim('whip_stand'); else playAnim('punch_right');
+
+        currentScene.time.delayedCall(activeWeapon.speed * 1.5, () => {
+            actionText.setText('HEAVY STRIKE!');
+            let currentReach = activeWeapon.reach * 1.5; meleeHitbox.width = currentReach; meleeHitbox.height = 40;
+            meleeHitbox.setAlpha(0);
+            let reachX = facingDirection === 0 ? (currentReach / 2 + 15) : -(currentReach / 2 + 15);
+            meleeHitbox.setPosition(player.x + reachX, player.y); meleeHitbox.rotation = facingDirection;
+
+            if (activeWeapon.name === 'Energy Whip') { drawWhipFX(true); }
+            else {
+                let slashGraphic = currentScene.add.graphics(); slashGraphic.lineStyle(10, activeWeapon.color, 1); slashGraphic.beginPath();
+                slashGraphic.arc(player.x, player.y, 50, Phaser.Math.DegToRad(facingDirection === 0 ? -90 : 270), Phaser.Math.DegToRad(90), false);
+                slashGraphic.strokePath(); currentScene.tweens.add({ targets: slashGraphic, alpha: 0, duration: 300, onComplete: () => slashGraphic.destroy() });
+            }
+
+            enemiesGroup.getChildren().forEach(enemy => {
+                if (Phaser.Geom.Intersects.RectangleToRectangle(meleeHitbox.getBounds(), enemy.getBounds()) && enemy.enemyData.state !== 'dead') {
+                    let heavyStun = activeWeapon.stun > 0 ? activeWeapon.stun * 2 : 0.5;
+                    dealDamageToEnemy(enemy, activeWeapon.damage * 2.5, activeWeapon.pierce, heavyStun);
+                    enemy.setTint(activeWeapon.color); currentScene.time.delayedCall(100, () => { if (enemy.active && !enemy.enemyData.isStunned) enemy.clearTint(); });
+                    if (enemy.active && !enemy.enemyData.isBoss) enemy.body.setVelocityX(facingDirection === 0 ? 300 : -300);
+                }
+            });
+            attackActiveTimer = currentScene.time.delayedCall(activeWeapon.speed, () => {
+                meleeHitbox.setPosition(-100, -100);
+                attackRecoveryTimer = currentScene.time.delayedCall(activeWeapon.speed * 2.5, () => { isAttacking = false; playAnim('unarmed_idle'); actionText.setText('Ready'); });
+            });
+        });
+    }
+
+    function executeAttack(step) {
+        isAttacking = true; comboStep = step; inputBuffered = false; canCancel = false;
+        if (attackRecoveryTimer) attackRecoveryTimer.remove(); if (attackActiveTimer) attackActiveTimer.remove();
+
+        if (activeWeapon.name === 'Energy Whip') playAnim('whip_stand');
+        else if (step === 1) playAnim('punch_right'); else playAnim('punch_left');
+
+        let currentReach = step === 3 ? activeWeapon.reach * 1.5 : activeWeapon.reach;
+        meleeHitbox.width = currentReach; meleeHitbox.height = step === 3 ? 40 : 20; meleeHitbox.setAlpha(0);
+        let reachX = facingDirection === 0 ? (currentReach / 2 + 15) : -(currentReach / 2 + 15);
+        meleeHitbox.setPosition(player.x + reachX, player.y); meleeHitbox.rotation = facingDirection;
+
+        currentScene.time.delayedCall(activeWeapon.speed * 0.5, () => {
+            if (activeWeapon.name === 'Energy Whip') { drawWhipFX(false); }
+            else {
+                let slashGraphic = currentScene.add.graphics(); slashGraphic.lineStyle(6, activeWeapon.color, 1); slashGraphic.beginPath();
+                slashGraphic.arc(player.x, player.y, 30, Phaser.Math.DegToRad(facingDirection === 0 ? -45 : 225), Phaser.Math.DegToRad(facingDirection === 0 ? 45 : 135), false);
+                slashGraphic.strokePath(); currentScene.tweens.add({ targets: slashGraphic, alpha: 0, duration: 200, onComplete: () => slashGraphic.destroy() });
+            }
+
+            enemiesGroup.getChildren().forEach(enemy => {
+                if (Phaser.Geom.Intersects.RectangleToRectangle(meleeHitbox.getBounds(), enemy.getBounds()) && enemy.enemyData.state !== 'dead') {
+                    dealDamageToEnemy(enemy, activeWeapon.damage * (step === 3 ? 2 : 1), activeWeapon.pierce, activeWeapon.stun);
+                    enemy.setTint(activeWeapon.color); currentScene.time.delayedCall(100, () => { if (enemy.active && !enemy.enemyData.isStunned) enemy.clearTint(); });
+                    if (step === 3 && enemy.active && !enemy.enemyData.isBoss) enemy.body.setVelocityX(facingDirection === 0 ? 150 : -150);
+                }
+            });
+        });
+
+        attackActiveTimer = currentScene.time.delayedCall(activeWeapon.speed, () => {
+            meleeHitbox.setPosition(-100, -100); canCancel = true;
+            if (inputBuffered && step < 3) triggerNextHit();
+            else { attackRecoveryTimer = currentScene.time.delayedCall(activeWeapon.speed * (step === 3 ? 2.5 : 1.5), () => { isAttacking = false; comboStep = 0; inputBuffered = false; canCancel = false; playAnim('unarmed_idle'); }); }
+        });
+    }
+
+    function triggerNextHit() { if (comboStep < 3) executeAttack(comboStep + 1); }
+
+    function executeDash() {
+        isDashing = true; canDash = false; isInvincible = true; isBlocking = false;
+        if (typeof actionText !== 'undefined' && actionText) actionText.setText('DASH!');
+        player.setAlpha(0.55); player.setTint(0x00ffff);
+        let dashDir = (facingDirection === 0) ? 1 : -1;
+        if (typeof joyStickLeft !== 'undefined') {
+            if (joyStickLeft.left) { dashDir = -1; facingDirection = Math.PI; }
+            else if (joyStickLeft.right) { dashDir = 1; facingDirection = 0; }
+        }
+        player.setFlipX(dashDir === -1);
+        player.body.setVelocityY(0);
+        player.body.setVelocityX(750 * dashDir);
+        let ghost = currentScene.add.rectangle(player.x, player.y, 28, 48, 0x00ffff, 0.45).setDepth(9);
+        currentScene.tweens.add({ targets: ghost, alpha: 0, scaleX: 1.5, duration: 220, onComplete: () => ghost.destroy() });
+        currentScene.time.delayedCall(240, () => {
+            isDashing = false; isInvincible = false;
+            if (player && player.active) { player.setAlpha(1); player.clearTint(); }
+            if (typeof actionText !== 'undefined' && actionText && playerHealth > 0) actionText.setText('Ready');
+        });
+        currentScene.time.delayedCall(750, () => { canDash = true; });
+    }
+
+    function playerTakeDamage(incomingDmg, attackXLocation) {
+        if (isInvincible || playerHealth <= 0) return;
+        let finalDmg = incomingDmg;
+        if (isBlocking) {
+            let playerFacingRight = (facingDirection === 0), attackFromRight = (attackXLocation > player.x);
+            if ((playerFacingRight && attackFromRight) || (!playerFacingRight && !attackFromRight)) finalDmg *= 0.2;
+        }
+        player.setTint(0xff0000); currentScene.time.delayedCall(150, () => { if (!isBlocking && !isAttacking && !isDashing) player.clearTint(); });
+        playerHealth -= finalDmg; spawnDamageText(player.x, player.y - 30, finalDmg, finalDmg >= 30, true);
+
+        if (playerHealth <= 0) {
+            playerHealth = 0; currentRosterIndex++;
+            if (currentRosterIndex < playerRoster.length) spawnNextCharacter();
+            else {
+                player.setAlpha(0);
+                actionText.setText('TEAM WIPED! Redirecting...');
+                rosterText.setText('TEAM: 0 LIVES');
+                if (bossAIEvent) bossAIEvent.remove();
+                localStorage.setItem('nt_lastScore', score);
+                currentScene.time.delayedCall(3000, () => {
+                    window.location.href = `debrief.html?status=lose&score=${score}&match_id=${currentMatchId}`;
+                });
+            }
+        }
+    }
+
+    function tossGrenade() {
+        if (currentOrdnanceAmmo <= 0 || isAttacking || isBlocking || isDashing || isSpawning || currentScene.time.now < lastTossedTime + activeOrdnance.cooldown) return;
+        currentOrdnanceAmmo--; updateUI(); lastTossedTime = currentScene.time.now; actionText.setText("TOSS!");
+
+        let nade = currentScene.add.circle(player.x + (facingDirection === 0 ? 15 : -15), player.y - 10, 6, activeOrdnance.color);
+        currentScene.physics.add.existing(nade);
+        nade.body.setBounce(0.2);
+        nade.body.setDrag(350, 0);
+        nade.body.setCollideWorldBounds(true);
+        grenadesGroup.add(nade);
+
+        let throwX = (facingDirection === 0) ? 280 : -280;
+        nade.body.setVelocity(throwX, -260);
+
+        currentScene.time.delayedCall(activeOrdnance.fuse, () => {
+            if (nade && nade.active) explodeGrenade(nade);
+        });
+    }
+
+    function explodeGrenade(nade) {
+        if (!nade || !nade.active) return;
+        let exX = nade.x, exY = nade.y; nade.destroy();
+
+        let blastVisual = currentScene.add.circle(exX, exY, activeOrdnance.radius, 0xff7700, 0.8).setDepth(20);
+        currentScene.tweens.add({ targets: blastVisual, scale: 1.2, alpha: 0, duration: 250, onComplete: () => blastVisual.destroy() });
+
+        enemiesGroup.getChildren().forEach(enemy => {
+            if (enemy.active && enemy.enemyData.state !== 'dead') {
+                let dist = Phaser.Math.Distance.Between(exX, exY, enemy.x, enemy.y);
+                if (dist <= activeOrdnance.radius) {
+                    dealDamageToEnemy(enemy, activeOrdnance.damage, 0.6, 0.4);
+                    enemy.setTint(0xff7700);
+                    currentScene.time.delayedCall(150, () => { if (enemy.active && !enemy.enemyData.isStunned) enemy.clearTint(); });
+                }
+            }
+        });
+    }
+
+    function updateUI() {
+        grenadeText.setText(`Nades: ${currentOrdnanceAmmo} / ${activeOrdnance.maxAmmo}`);
+        if (currentOrdnanceAmmo === 0) grenadeText.setFill('#ff0000'); else grenadeText.setFill('#00ff00');
+    }
+
+    
+
+    
+
+    function shootGun(baseAngle) {
+        let uType = activeGun.ultType || null;
+        if (!uType && activeGun.name) {
+            let n = activeGun.name.toLowerCase();
+            if (n.includes('plasma devastator')) uType = 'plasma';
+            else if (n.includes('singularity')) uType = 'singularity';
+            else if (n.includes('arc')) uType = 'arc';
+        }
+
+        for (let i = 0; i < activeGun.count; i++) {
+            let spreadStep = (uType === 'arc') ? 0.08 : 0.15;
+            let currentAngle = baseAngle + (i - Math.floor(activeGun.count / 2)) * spreadStep;
+            let bullet;
+
+            if (uType === 'plasma') {
+                // Heavy Crimson-Gold Plasma Bolt (22x8 glowing warhead)
+                bullet = currentScene.add.rectangle(player.x, player.y, 22, 8, 0xff4500).setDepth(14);
+                bullet.setStrokeStyle(2, 0xffdd00, 1);
+            } else if (uType === 'singularity') {
+                // Gravitational Black-Hole Orb (dark void core + vibrant purple event horizon ring)
+                bullet = currentScene.add.circle(player.x, player.y, 11, 0x15002b).setDepth(14);
+                bullet.setStrokeStyle(3, 0xaa00ff, 1);
+            } else if (uType === 'arc') {
+                // High-Velocity Electric Arc Beam (26x4 bright electric cyan-white bolt)
+                bullet = currentScene.add.rectangle(player.x, player.y, 26, 4, 0x00ffff).setDepth(14);
+                bullet.setStrokeStyle(1, 0xffffff, 1);
+            } else {
+                // Standard Firearm Bullet (12x4 in weapon's signature color)
+                bullet = currentScene.add.rectangle(player.x, player.y, 12, 4, activeGun.color).setDepth(14);
+            }
+
+            currentScene.physics.add.existing(bullet);
+            if (typeof playerProjectiles !== "undefined" && playerProjectiles) playerProjectiles.add(bullet);
+            bullet.body.setAllowGravity(false);
+
+            currentScene.physics.velocityFromRotation(currentAngle, activeGun.speed, bullet.body.velocity);
+            bullet.rotation = currentAngle;
+
+            bullet.dmg = activeGun.damage;
+            bullet.pierce = uType ? 0.55 : 0.20;
+            bullet.hitColor = activeGun.color;
+            bullet.ultType = uType;
+
+            // Live In-Flight Trail VFX for Apex Weapons so their bullets look unmistakably exotic in flight
+            if (uType) {
+                let trailEvent = currentScene.time.addEvent({
+                    delay: 45,
+                    loop: true,
+                    callback: () => {
+                        if (!bullet || !bullet.active) { trailEvent.remove(); return; }
+                        if (uType === 'plasma') {
+                            let ember = currentScene.add.circle(bullet.x, bullet.y, 5, 0xffaa00, 0.8).setDepth(13);
+                            currentScene.tweens.add({ targets: ember, scale: 0.2, alpha: 0, duration: 160, onComplete: () => ember.destroy() });
+                        } else if (uType === 'singularity') {
+                            let ring = currentScene.add.circle(bullet.x, bullet.y, 13, 0xaa00ff, 0.45).setDepth(13);
+                            currentScene.tweens.add({ targets: ring, scale: 0.3, alpha: 0, duration: 200, onComplete: () => ring.destroy() });
+                        } else if (uType === 'arc') {
+                            let spark = currentScene.add.rectangle(bullet.x, bullet.y + Phaser.Math.Between(-5, 5), 10, 2, 0xffffff, 0.9).setDepth(13);
+                            currentScene.tweens.add({ targets: spark, alpha: 0, duration: 110, onComplete: () => spark.destroy() });
+                        }
+                    }
+                });
+            }
+
+            currentScene.time.delayedCall(activeGun.lifespan, () => { if (bullet.active) bullet.destroy(); });
+        }
+    }
+
+    function triggerEnemyDeath(enemy) {
+        enemy.enemyData.state = 'dead';
+        enemy.body.enable = false;
+        if (enemy.enemyData.bars) enemy.enemyData.bars.destroy();
+        if (enemy.enemyData.hitbox) enemy.enemyData.hitbox.destroy();
+
+        enemy.anims.play('grunt_die', true);
+        currentScene.tweens.add({ targets: enemy, alpha: 0, delay: 1500, duration: 1000, onComplete: () => enemy.destroy() });
+    }
+
+    function triggerBossDefeat(bossEnemy) {
+        if (bossDefeated) return;
+        bossDefeated = true;
+        if (typeof bossAIEvent !== 'undefined' && bossAIEvent) bossAIEvent.remove();
+        if (bossEnemy && bossEnemy.body) bossEnemy.body.enable = false;
+        if (enemyProjectiles) enemyProjectiles.clear(true, true);
+
+        let bank = parseInt(localStorage.getItem('nt_credits') || '1500', 10) + 500;
+        localStorage.setItem('nt_credits', bank.toString());
+
+        if (currentScene && currentScene.cameras && currentScene.cameras.main) {
+            currentScene.cameras.main.shake(1500, 0.025);
+            currentScene.cameras.main.flash(300, 255, 150, 0);
+        }
+        let gif = document.getElementById('bossGif');
+        if (gif) {
+            gif.src = 'assets/boss_die.gif?v=25';
+            setTimeout(() => { gif.style.display = 'none'; }, 1800);
+        }
+        showCenterMessage("SECTOR BOSS DESTROYED! +500 CR", '#00ff88');
+
+        setTimeout(() => {
+            showCenterMessage("RETURNING TO ARMORY TERMINAL...", '#00ffff');
+        }, 1400);
+
+        setTimeout(() => {
+            window.location.href = 'index.html';
+        }, 2600);
+    }
+
+    function dealDamageToEnemy(enemy, dmg, piercePercent, stunDuration) {
+        if (!enemy.active || enemy.enemyData.state === 'dead') return;
+        let data = enemy.enemyData;
+        let piercingDmg = dmg * piercePercent, standardDmg = dmg - piercingDmg;
+        if (data.armor > 0) { data.armor -= standardDmg; if (data.armor < 0) { data.hp += data.armor; data.armor = 0; } } else { data.hp -= standardDmg; }
+        data.hp -= piercingDmg;
+        spawnDamageText(enemy.x + Phaser.Math.Between(-10, 10), enemy.y - 30, Math.round(dmg), dmg >= 40, false);
+        if (stunDuration > 0 && !data.isBoss) {
+            data.isStunned = true; data.state = 'stunned'; enemy.setTint(0x00ffff);
+            currentScene.time.delayedCall(stunDuration * 1000, () => { if (enemy.active && data.state !== 'dead') { data.isStunned = false; data.state = 'idle'; enemy.clearTint(); } });
+        }
+        if (data.hp <= 0) {
+            score += data.isBoss ? 1000 : 10; scoreText.setText('SCORE: ' + score);
+            if (data.isBoss) { triggerBossDefeat(enemy); }
+            else { triggerEnemyDeath(enemy); }
+        }
+    }
+
+    function drawFloatingBars() {
+        if (typeof bossHpBar !== 'undefined' && bossHpBar) {
+            bossHpBar.clear();
+            if (bossActive && boss && boss.active && !bossDefeated && boss.enemyData) {
+                bossHpBar.fillStyle(0x222222, 0.9).fillRect(200, 88, 400, 18);
+                bossHpBar.fillStyle(0xff0055, 1).fillRect(202, 90, 396 * Math.max(0, boss.enemyData.hp / boss.enemyData.maxHp), 10);
+                bossHpBar.fillStyle(0x00ffff, 1).fillRect(202, 101, 396 * Math.max(0, boss.enemyData.armor / boss.enemyData.maxArmor), 4);
+            }
+        }
+        playerHealthBar.clear();
+        if (playerHealth > 0 && !isSpawning) {
+            playerHealthBar.fillStyle(0x333333, 1).fillRect(player.x - 20, player.y - 40, 40, 5);
+            playerHealthBar.fillStyle(0x00ff00, 1).fillRect(player.x - 20, player.y - 40, 40 * (playerHealth / maxPlayerHealth), 5);
+        }
+        if (bossActive && boss && boss.active && !bossDefeated) {
+            bossHpBar.clear();
+            bossHpBar.fillStyle(0x222222, 0.9).fillRect(250, 85, 300, 16);
+            bossHpBar.fillStyle(0xff0000, 1).fillRect(252, 87, 296 * Math.max(0, boss.enemyData.hp / boss.enemyData.maxHp), 8);
+            bossHpBar.fillStyle(0x00ffff, 1).fillRect(252, 96, 296 * Math.max(0, boss.enemyData.armor / boss.enemyData.maxArmor), 4);
+        }
+        enemiesGroup.getChildren().forEach(enemy => {
+            let data = enemy.enemyData;
+            if (!data.isBoss && data.bars && data.state !== 'dead') {
+                let bars = data.bars; bars.clear();
+                bars.fillStyle(0x333333, 1).fillRect(enemy.x - 25, enemy.y - 45, 50, 6);
+                bars.fillStyle(0x333333, 1).fillRect(enemy.x - 25, enemy.y - 36, 50, 6);
+                bars.fillStyle(0x00ff00, 1).fillRect(enemy.x - 25, enemy.y - 45, 50 * (data.hp / data.maxHp), 6);
+                bars.fillStyle(0xcccccc, 1).fillRect(enemy.x - 25, enemy.y - 36, 50 * (data.armor / data.maxArmor), 6);
+            }
+        });
+    }
+
+    function triggerBoss() {
+        bossActive = true;
+        boss.enemyData.state = 'active';
+        currentScene.cameras.main.stopFollow();
+        currentScene.cameras.main.pan(4400, 200, 1000, 'Sine.easeInOut');
+        boss.anims.play('boss_walk', true);
+        boss.body.setVelocityX(-20);
+        currentScene.time.delayedCall(1000, () => {
+            currentScene.cameras.main.setBounds(4000, 0, 800, 400);
+            currentScene.cameras.main.startFollow(player, true, 0.1, 0.1);
+            bossWall.body.checkCollision.none = false;
+            showCenterMessage("WARNING: GOLIATH MECH", '#ff0000');
+            bossAIEvent = currentScene.time.addEvent({ delay: 2300, callback: runBossPattern, loop: true });
+        });
+    }
+
+    function runBossPattern() {
+        if (!boss.active || bossDefeated || playerHealth <= 0) return;
+        let attackType = Phaser.Math.Between(1, 2);
+        boss.body.setVelocityX(0);
+
+        if (attackType === 1) {
+            boss.anims.play('boss_shoot', true);
+            currentScene.time.delayedCall(400, () => {
+                if (!boss.active) return;
+
+                for (let i = -2; i <= 2; i++) {
+                    let bullet = currentScene.add.rectangle(boss.x - 110, boss.y + 20, 20, 20, 0xff5500);
+                    currentScene.physics.add.existing(bullet);
+                    enemyProjectiles.add(bullet);
+                    bullet.body.setAllowGravity(false);
+
+                    let angle = Math.PI + (i * 0.15);
+                    currentScene.physics.velocityFromRotation(angle, 700, bullet.body.velocity);
+                    bullet.rotation = angle;
+                    bullet.dmg = 20;
+
+                    currentScene.time.delayedCall(3000, () => { if (bullet.active) bullet.destroy(); });
+                }
+            });
+            currentScene.time.delayedCall(1200, () => {
+                if (!bossDefeated) { boss.anims.play('boss_walk', true); boss.body.setVelocityX(-20); }
+            });
+
+        } else {
+            boss.anims.play('boss_slam', true);
+            currentScene.time.delayedCall(600, () => {
+                if (!boss.active) return;
+                currentScene.cameras.main.shake(200, 0.01);
+
+                let shockwave = currentScene.add.rectangle(boss.x - 80, 360, 40, 60, 0x00ffff);
+                currentScene.physics.add.existing(shockwave);
+                enemyProjectiles.add(shockwave);
+                shockwave.body.setAllowGravity(false);
+
+                shockwave.body.setVelocityX(-500);
+                shockwave.dmg = 35;
+
+                currentScene.time.delayedCall(3000, () => { if (shockwave.active) shockwave.destroy(); });
+            });
+            currentScene.time.delayedCall(1200, () => {
+                if (!bossDefeated) { boss.anims.play('boss_walk', true); boss.body.setVelocityX(-20); }
+            });
+        }
+    }
+
+    function update() {
+
+        if (typeof joyStickLeft !== 'undefined' && joyStickLeft) {
+            if (joyStickLeft.force >= 4) {
+                let cosA = Math.cos(joyStickLeft.rotation);
+                if (typeof isMovingLeft !== 'undefined') isMovingLeft = (cosA <= -0.22);
+                if (typeof isMovingRight !== 'undefined') isMovingRight = (cosA >= 0.22);
+                joyStickLeft.left = (cosA <= -0.22);
+                joyStickLeft.right = (cosA >= 0.22);
+            } else {
+                if (typeof isMovingLeft !== 'undefined') isMovingLeft = false;
+                if (typeof isMovingRight !== 'undefined') isMovingRight = false;
+                joyStickLeft.left = false;
+                joyStickLeft.right = false;
+            }
+        }
+    
+        drawFloatingBars(); let currentTime = currentScene.time.now;
+        if (!bossActive && player.x > 4100) triggerBoss();
+        if (player.y > 450 && playerHealth > 0 && !isSpawning) playerTakeDamage(1000, player.x);
+
+        if (player.body.touching.down || player.body.blocked.down) {
+            lastGroundedTime = currentTime;
+            if (player.body.velocity.y >= -10) jumps = 0;
+        }
+
+        // -- UPGRADED MOVEMENT LOGIC --
+        if (!isDashing && !isAttacking && !isBlocking && !isSpawning && playerHealth > 0) {
+            player.rotation = 0;
+
+            if (isMovingLeft) {
+                player.body.setVelocityX(-250);
+                playAnim('run_normal');
+            } else if (isMovingRight) {
+                player.body.setVelocityX(250);
+                playAnim('run_normal');
+            } else {
+                player.body.setVelocityX(0);
+                playAnim('unarmed_idle');
+            }
+
+            let shootAngle = facingDirection;
+            let nearestEnemy = null;
+            let minDist = 600;
+
+            if (isFiring) {
+                enemiesGroup.getChildren().forEach(enemy => {
+                    if (enemy.active && enemy.enemyData.state !== 'dead' && enemy.y <= 450) {
+                        let dist = Phaser.Math.Distance.Between(player.x, player.y, enemy.x, enemy.y);
+                        if (dist < minDist) { minDist = dist; nearestEnemy = enemy; }
+                    }
+                });
+
+                if (nearestEnemy) {
+                    shootAngle = Phaser.Math.Angle.Between(player.x, player.y, nearestEnemy.x, nearestEnemy.y);
+                    facingDirection = (nearestEnemy.x < player.x) ? Math.PI : 0;
+                } else {
+                    if (isMovingRight) { shootAngle = 0; facingDirection = 0; }
+                    else if (isMovingLeft) { shootAngle = Math.PI; facingDirection = Math.PI; }
+                }
+
+                if (currentTime > lastFiredTime + activeGun.fireRate) {
+                    shootGun(shootAngle); lastFiredTime = currentTime;
+                }
+            } else {
+                if (isMovingLeft) facingDirection = Math.PI;
+                else if (isMovingRight) facingDirection = 0;
+            }
+
+            player.setFlipX(facingDirection === Math.PI);
+
+        } else if (isAttacking || isBlocking) { player.body.setVelocityX(0); player.rotation = 0; }
+
+        // --- UPGRADED AUTO-TURRET DRONE LOGIC ---
+        if (droneActive && drone && playerHealth > 0) {
+            let ultDroneType = (activeCharDef && activeCharDef.ultUnit) ? activeCharDef.ultUnit : (localStorage.getItem('nt_ult_unit') || 'drone_laser');
+            let targetX = player.x + (facingDirection === 0 ? -32 : 32);
+            let targetY = player.y - 44 + (Math.sin(currentTime / 180) * 8);
+            drone.x = Phaser.Math.Linear(drone.x, targetX, 0.12);
+            drone.y = Phaser.Math.Linear(drone.y, targetY, 0.12);
+
+            // Ambient Drone Aura Particles so each ULT Drone looks visibly distinct in flight
+            if (!drone.lastAura || currentTime > drone.lastAura + 140) {
+                drone.lastAura = currentTime;
+                if (ultDroneType === 'ult_pyro') {
+                    drone.setTint(0xff6600);
+                    let spark = currentScene.add.circle(drone.x + Phaser.Math.Between(-8, 8), drone.y + 6, 3, 0xffaa00, 0.85).setDepth(14);
+                    currentScene.tweens.add({ targets: spark, y: spark.y + 14, alpha: 0, scale: 0.2, duration: 220, onComplete: () => spark.destroy() });
+                } else if (ultDroneType === 'ult_tesla') {
+                    drone.setTint(0xbb44ff);
+                    let arcG = currentScene.add.graphics().setDepth(16);
+                    arcG.lineStyle(2, 0x00ffff, 0.9);
+                    arcG.beginPath();
+                    let a1 = Phaser.Math.FloatBetween(0, Math.PI * 2);
+                    arcG.moveTo(drone.x + Math.cos(a1) * 14, drone.y + Math.sin(a1) * 14);
+                    arcG.lineTo(drone.x + Phaser.Math.Between(-6, 6), drone.y + Phaser.Math.Between(-6, 6));
+                    arcG.lineTo(drone.x - Math.cos(a1) * 14, drone.y - Math.sin(a1) * 14);
+                    arcG.strokePath();
+                    currentScene.tweens.add({ targets: arcG, alpha: 0, duration: 110, onComplete: () => arcG.destroy() });
+                } else {
+                    drone.setTint(0x00ffff);
+                }
+            }
+
+            let fireCooldown = (ultDroneType === 'ult_pyro') ? 650 : ((ultDroneType === 'ult_tesla') ? 320 : 280);
+            if (currentTime > lastDroneFire + fireCooldown) {
+                let nearestEnemy = null, minDist = 540;
+                enemiesGroup.getChildren().forEach(enemy => {
+                    if (enemy && enemy.active && enemy.enemyData && enemy.enemyData.state !== 'dead' && enemy.y <= 450) {
+                        let dist = Phaser.Math.Distance.Between(drone.x, drone.y, enemy.x, enemy.y);
+                        if (dist < minDist) { minDist = dist; nearestEnemy = enemy; }
+                    }
+                });
+                if (nearestEnemy) {
+                    let angle = Phaser.Math.Angle.Between(drone.x, drone.y, nearestEnemy.x, nearestEnemy.y);
+                    drone.rotation = angle;
+
+                    if (ultDroneType === 'ult_pyro') {
+                        // PYRO MORTAR DRONE: Lobs a glowing explosive mortar warhead with fire trail that detonates on impact!
+                        let muzzle = currentScene.add.circle(drone.x, drone.y, 12, 0xffaa00, 0.9).setDepth(18);
+                        currentScene.tweens.add({ targets: muzzle, scale: 2, alpha: 0, duration: 150, onComplete: () => muzzle.destroy() });
+
+                        let shell = currentScene.add.circle(drone.x, drone.y, 8, 0xff3300).setDepth(17);
+                        shell.setStrokeStyle(3, 0xffee00, 1);
+                        currentScene.physics.add.existing(shell);
+                        if (typeof playerProjectiles !== 'undefined' && playerProjectiles) playerProjectiles.add(shell);
+                        shell.body.setAllowGravity(false);
+                        currentScene.physics.velocityFromRotation(angle, 720, shell.body.velocity);
+                        shell.dmg = 55;
+                        shell.pierce = 0.65;
+                        shell.hitColor = 0xff4500;
+                        shell.ultType = 'plasma';
+                        shell.isMortarDroneShell = true;
+
+                        let trailEvt = currentScene.time.addEvent({
+                            delay: 35,
+                            loop: true,
+                            callback: () => {
+                                if (!shell || !shell.active) { trailEvt.remove(); return; }
+                                let fireP = currentScene.add.circle(shell.x + Phaser.Math.Between(-3, 3), shell.y + Phaser.Math.Between(-3, 3), 6, 0xff6600, 0.85).setDepth(16);
+                                let smokeP = currentScene.add.circle(shell.x, shell.y, 8, 0x333333, 0.45).setDepth(15);
+                                currentScene.tweens.add({ targets: fireP, scale: 0.2, alpha: 0, duration: 180, onComplete: () => fireP.destroy() });
+                                currentScene.tweens.add({ targets: smokeP, scale: 1.6, alpha: 0, duration: 260, onComplete: () => smokeP.destroy() });
+                            }
+                        });
+                        currentScene.time.delayedCall(1200, () => { if (shell && shell.active) shell.destroy(); });
+
+                    } else if (ultDroneType === 'ult_tesla') {
+                        // TESLA ARC DRONE: Fires an instant jagged multi-segment lightning bolt + chains electricity to nearby enemies!
+                        let hitTargets = [nearestEnemy];
+                        enemiesGroup.getChildren().forEach(en => {
+                            if (hitTargets.length >= 4) return;
+                            if (en && en.active && en !== nearestEnemy && en.enemyData && en.enemyData.state !== 'dead') {
+                                if (Phaser.Math.Distance.Between(nearestEnemy.x, nearestEnemy.y, en.x, en.y) <= 195) {
+                                    hitTargets.push(en);
+                                }
+                            }
+                        });
+
+                        let prevX = drone.x, prevY = drone.y;
+                        hitTargets.forEach((tgt, idx) => {
+                            let boltGfx = currentScene.add.graphics().setDepth(24);
+                            // Outer electric blue-violet glow + inner pure white-cyan core
+                            let segs = 6;
+                            let pts = [{ x: prevX, y: prevY }];
+                            for (let s = 1; s < segs; s++) {
+                                let t = s / segs;
+                                pts.push({
+                                    x: prevX + (tgt.x - prevX) * t + Phaser.Math.Between(-16, 16),
+                                    y: prevY + (tgt.y - prevY) * t + Phaser.Math.Between(-18, 18)
+                                });
+                            }
+                            pts.push({ x: tgt.x, y: tgt.y });
+
+                            boltGfx.lineStyle(6, 0x8800ff, 0.65);
+                            boltGfx.beginPath();
+                            pts.forEach((pt, pi) => { if (pi === 0) boltGfx.moveTo(pt.x, pt.y); else boltGfx.lineTo(pt.x, pt.y); });
+                            boltGfx.strokePath();
+
+                            boltGfx.lineStyle(2.5, 0x00ffff, 1);
+                            boltGfx.beginPath();
+                            pts.forEach((pt, pi) => { if (pi === 0) boltGfx.moveTo(pt.x, pt.y); else boltGfx.lineTo(pt.x, pt.y); });
+                            boltGfx.strokePath();
+
+                            let shockOrb = currentScene.add.circle(tgt.x, tgt.y, 16, 0x00ffff, 0.85).setDepth(25);
+                            currentScene.tweens.add({ targets: shockOrb, scale: 2.2, alpha: 0, duration: 190, onComplete: () => shockOrb.destroy() });
+                            currentScene.tweens.add({ targets: boltGfx, alpha: 0, duration: 190, onComplete: () => boltGfx.destroy() });
+
+                            dealDamageToEnemy(tgt, idx === 0 ? 32 : 20, 0.9, 0.45);
+                            if (!tgt.enemyData.isBoss && tgt.setTint) {
+                                tgt.setTint(0x00ffff);
+                                currentScene.time.delayedCall(120, () => { if (tgt.active && !tgt.enemyData.isStunned && tgt.clearTint) tgt.clearTint(); });
+                            }
+                            prevX = tgt.x;
+                            prevY = tgt.y;
+                        });
+
+                    } else {
+                        // ASSAULT LASER DRONE: Twin high-speed cyan precision laser bolts
+                        [-5, 5].forEach(offset => {
+                            let lx = drone.x + Math.cos(angle + Math.PI / 2) * offset;
+                            let ly = drone.y + Math.sin(angle + Math.PI / 2) * offset;
+                            let laser = currentScene.add.rectangle(lx, ly, 16, 3, 0x00ffff).setDepth(16);
+                            laser.setStrokeStyle(1, 0xffffff, 1);
+                            currentScene.physics.add.existing(laser);
+                            if (typeof playerProjectiles !== 'undefined' && playerProjectiles) playerProjectiles.add(laser);
+                            laser.body.setAllowGravity(false);
+                            currentScene.physics.velocityFromRotation(angle, 1050, laser.body.velocity);
+                            laser.rotation = angle;
+                            laser.dmg = 12; laser.pierce = 0.8; laser.hitColor = 0x00ffff;
+                            currentScene.time.delayedCall(900, () => { if (laser.active) laser.destroy(); });
+                        });
+                    }
+                    lastDroneFire = currentTime;
+                } else {
+                    drone.rotation = facingDirection;
+                }
+            }
+        } else if (droneActive && playerHealth <= 0) { droneActive = false; if (drone) drone.destroy(); }
+
+        // --- UPGRADED GRUNT AI LOOP (UNIFIED WITH LEVEL 2) ---
+        enemiesGroup.getChildren().forEach(enemy => {
+            let data = enemy.enemyData;
+            if (data.isBoss) return;
+            if (enemy.y > 420) { if (enemy.active) enemy.destroy(); return; }
+            if (data.state === 'dead') return;
+
+            let distToPlayer = Phaser.Math.Distance.Between(enemy.x, enemy.y, player.x, player.y);
+
+            if (distToPlayer > 400) {
+                if (data.state !== 'dead') { data.state = 'idle'; enemy.body.setVelocityX(0); enemy.anims.play('grunt_unarmed_idle', true); }
+                return;
+            }
+
+            if (!data.isStunned && playerHealth > 0 && !isSpawning) {
+                if (distToPlayer < 75 && data.canAttack) {
+                    data.state = 'attack'; data.canAttack = false; enemy.body.setVelocityX(0); enemy.clearTint();
+                    enemy.anims.play('grunt_punch_right', true);
+                    currentScene.time.delayedCall(400, () => {
+                        if (data.isStunned || !enemy.active || playerHealth <= 0 || data.state === 'dead') return;
+                        data.hitbox.setPosition(enemy.x + (enemy.x < player.x ? 25 : -25), enemy.y); data.hitbox.setAlpha(0);
+                        if (Phaser.Geom.Intersects.RectangleToRectangle(data.hitbox.getBounds(), player.getBounds())) { playerTakeDamage(25, enemy.x); }
+                        currentScene.time.delayedCall(150, () => { data.hitbox.setAlpha(0); data.hitbox.setPosition(-100, -100); if (data.state !== 'dead') data.state = 'idle'; });
+                    });
+                    currentScene.time.delayedCall(2000, () => { data.canAttack = true; });
+                } else if (distToPlayer >= 100 && distToPlayer <= 350 && data.canAttack && data.state !== 'attack') {
+                    data.state = 'shoot'; data.canAttack = false; enemy.body.setVelocityX(0); enemy.clearTint();
+                    let dir = (player.x > enemy.x) ? 1 : -1;
+                    enemy.setFlipX(dir === -1);
+                    enemy.anims.play('grunt_punch_left', true);
+                    currentScene.time.delayedCall(300, () => {
+                        if (data.isStunned || !enemy.active || playerHealth <= 0 || data.state === 'dead') return;
+                        let enemyBullet = currentScene.add.rectangle(enemy.x + (dir * 25), enemy.y, 10, 4, 0x00ffff);
+                        currentScene.physics.add.existing(enemyBullet);
+                        enemyProjectiles.add(enemyBullet);
+                        enemyBullet.body.setAllowGravity(false);
+                        enemyBullet.body.setVelocityX(dir * 500);
+                        enemyBullet.dmg = 16;
+                        currentScene.time.delayedCall(1500, () => { if (enemyBullet.active) enemyBullet.destroy(); });
+                        if (data.state !== 'dead') data.state = 'idle';
+                    });
+                    currentScene.time.delayedCall(1500, () => { data.canAttack = true; });
+                } else if (distToPlayer > 75 && data.state !== 'attack' && data.state !== 'shoot') {
+                    data.state = 'chase';
+                    let dir = (player.x > enemy.x) ? 1 : -1;
+                    enemy.body.setVelocityX(100 * dir);
+                    enemy.setFlipX(dir === -1);
+                    enemy.anims.play('grunt_run_normal', true);
+
+                    let isGrounded = enemy.body.touching.down || enemy.body.blocked.down;
+                    let playerIsHigher = (player.y < enemy.y - 35) && (Math.abs(player.x - enemy.x) < 220);
+                    let blockedByWall = enemy.body.blocked.left || enemy.body.blocked.right;
+
+                    if (isGrounded && !data.hasJumped && (playerIsHigher || blockedByWall)) {
+                        enemy.body.setVelocityY(-480);
+                        data.hasJumped = true;
+                        currentScene.time.delayedCall(1200, () => { if (enemy.active) data.hasJumped = false; });
+                    }
+                } else if (data.state !== 'attack' && data.state !== 'shoot') {
+                    data.state = 'idle'; enemy.body.setVelocityX(0);
+                    enemy.anims.play('grunt_unarmed_idle', true);
+                }
+            } else {
+                if (data.state !== 'attack' && data.state !== 'shoot') {
+                    enemy.body.setVelocityX(0);
+                    if (enemy.active && data.state !== 'dead') enemy.anims.play('grunt_unarmed_idle', true);
+                }
+            }
+        });
+
+        if (!specialReady) {
+            specialCharge += 0.2; specialGraphics.clear(); specialGraphics.lineStyle(6, 0x00ffff, 1); specialGraphics.beginPath();
+            specialGraphics.arc(750, 200, 36, Phaser.Math.DegToRad(-90), Phaser.Math.DegToRad(-90 + (360 * (specialCharge / specialMax))), false); specialGraphics.strokePath();
+            if (specialCharge >= specialMax) { specialReady = true; specialButton.setFillStyle(0x00ffff); }
+        }
+    }
+</script>
+
+</body>
+</html>

@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Vanguard X - 3v3 Team Battle</title>
+    <script src="https://cdn.jsdelivr.net/npm/phaser@3.55.2/dist/phaser.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/phaser3-rex-plugins@1.1.39/dist/rexvirtualjoystickplugin.min.js"></script>
+    <style>
+        body, html { margin: 0; padding: 0; background: #090d16; overflow: hidden; touch-action: none; user-select: none; }
+        canvas { display: block; margin: 0 auto; }
+        #exitBtn {
+            position: fixed; top: 8px; right: 12px; z-index: 100;
+            background: rgba(0,255,255,0.15); color: #00ffff; border: 1px solid #00ffff;
+            padding: 5px 12px; font-family: monospace; font-weight: bold; border-radius: 4px;
+        }
+    </style>
+</head>
+<body>
+<button id="exitBtn" onclick="window.location.href='index.html'">ARMORY</button>
+<script>
+const config = {
+    type: Phaser.AUTO,
+    scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH, width: 800, height: 400 },
+    backgroundColor: '#0e1624',
+    physics: { default: 'arcade', arcade: { gravity: { y: 800 }, debug: false } },
+    scene: { preload, create, update }
+};
+
+const game = new Phaser.Game(config);
+let player, joyStickLeft, platforms, alliesGroup, enemiesGroup, projectilesGroup;
+let blueKills = 0, redKills = 0, matchOver = false;
+let playerHP = 100, jumps = 0, facingDirection = 0, isFiring = false, lastFired = 0;
+let scoreBoardText, statusText, hpBar;
+
+function preload() {
+    this.load.plugin('rexvirtualjoystickplugin', 'https://cdn.jsdelivr.net/npm/phaser3-rex-plugins@1.1.39/dist/rexvirtualjoystickplugin.min.js', true);
+    this.load.spritesheet('vanguard', 'assets/vanguard.png', { frameWidth: 56, frameHeight: 37 });
+    this.load.spritesheet('recon', 'assets/recon.png', { frameWidth: 56, frameHeight: 37 });
+    this.load.spritesheet('heavy', 'assets/heavy.png', { frameWidth: 56, frameHeight: 37 });
+    this.load.spritesheet('grunt', 'assets/enemy.grunt.png', { frameWidth: 56, frameHeight: 37 });
+}
+
+function create() {
+    this.input.addPointer(5);
+    platforms = this.physics.add.staticGroup();
+    [
+        [400, 390, 800, 26],
+        [210, 280, 170, 16],
+        [590, 280, 170, 16],
+        [400, 190, 210, 16]
+    ].forEach(p => {
+        let r = this.add.rectangle(p[0], p[1], p[2], p[3], 0x1f334d);
+        this.physics.add.existing(r, true);
+        platforms.add(r);
+    });
+
+    ['vanguard', 'recon', 'heavy', 'grunt'].forEach(k => {
+        if (this.textures.exists(k)) {
+            this.anims.create({ key: k + '_idle', frames: this.anims.generateFrameNumbers(k, { start: 50, end: 50 }), frameRate: 4, repeat: -1 });
+            this.anims.create({ key: k + '_run', frames: this.anims.generateFrameNumbers(k, { start: 62, end: 67 }), frameRate: 12, repeat: -1 });
+        }
+    });
+
+    player = this.physics.add.sprite(100, 320, 'vanguard').setScale(2).setCollideWorldBounds(true);
+    player.body.setSize(18, 37); player.body.setOffset(19, 0);
+
+    alliesGroup = this.physics.add.group();
+    enemiesGroup = this.physics.add.group();
+    projectilesGroup = this.physics.add.group();
+
+    spawnBot(this, alliesGroup, 140, 220, 'recon', 'ALLY RECON', 0x00ffff, true);
+    spawnBot(this, alliesGroup, 80, 220, 'heavy', 'ALLY HEAVY', 0x00ff88, true);
+
+    spawnBot(this, enemiesGroup, 680, 320, 'grunt', 'STRIKE-1', 0xff3333, false);
+    spawnBot(this, enemiesGroup, 620, 220, 'grunt', 'STRIKE-2', 0xff3333, false);
+    spawnBot(this, enemiesGroup, 720, 220, 'grunt', 'STRIKE-3', 0xff3333, false);
+
+    this.physics.add.collider([player, alliesGroup, enemiesGroup], platforms);
+
+    hpBar = this.add.graphics().setDepth(10);
+    scoreBoardText = this.add.text(400, 18, 'VANGUARD SQUAD 0  -  0 STRIKE TEAM (FIRST TO 12)', {
+        fontSize: '15px', fill: '#00ffff', fontStyle: 'bold', backgroundColor: '#000'
+    }).setOrigin(0.5);
+    statusText = this.add.text(400, 42, '3V3 TEAM BATTLE ACTIVE', {
+        fontSize: '13px', fill: '#ffaa00', fontStyle: 'bold'
+    }).setOrigin(0.5);
+
+    joyStickLeft = this.plugins.get('rexvirtualjoystickplugin').add(this, {
+        x: 115, y: 305, radius: 65,
+        base: this.add.circle(0, 0, 58, 0x888888, 0.3),
+        thumb: this.add.circle(0, 0, 28, 0x00ffff, 0.55),
+        dir: '8dir', forceMin: 6
+    });
+
+    const btnFire = this.add.circle(670, 300, 42, 0xff0000, 0.6).setInteractive();
+    this.add.text(670, 300, 'FIRE', { fontSize: '16px', fill: '#fff', fontStyle: 'bold' }).setOrigin(0.5);
+    btnFire.on('pointerdown', () => isFiring = true);
+    btnFire.on('pointerup', () => isFiring = false);
+    btnFire.on('pointerout', () => isFiring = false);
+
+    const btnJump = this.add.circle(745, 340, 38, 0x00ffff, 0.6).setInteractive();
+    this.add.text(745, 340, 'JUMP', { fontSize: '14px', fill: '#000', fontStyle: 'bold' }).setOrigin(0.5);
+    btnJump.on('pointerdown', () => {
+        if (jumps < 3 && !matchOver) { player.body.setVelocityY(-440); jumps++; }
+    });
+}
+
+function spawnBot(scene, group, x, y, key, label, tint, isAlly) {
+    let b = scene.physics.add.sprite(x, y, key).setScale(2).setCollideWorldBounds(true);
+    b.body.setSize(18, 37); b.body.setOffset(19, 0);
+    b.hp = 100; b.isAlly = isAlly; b.lastShot = 0; b.spawnX = x; b.spawnY = y;
+    b.tag = scene.add.text(x, y - 48, label, { fontSize: '10px', fill: isAlly ? '#00ffff' : '#ff4444', fontStyle: 'bold' }).setOrigin(0.5);
+    group.add(b);
+}
+
+function fireBolt(scene, shooterX, shooterY, angle, isBlue) {
+    let b = scene.add.rectangle(shooterX, shooterY, 14, 4, isBlue ? 0x00ffff : 0xff3333);
+    scene.physics.add.existing(b);
+    b.body.setAllowGravity(false);
+    scene.physics.velocityFromRotation(angle, 880, b.body.velocity);
+    b.rotation = angle;
+
+    if (isBlue) {
+        scene.physics.add.overlap(b, enemiesGroup, (bolt, enemy) => {
+            bolt.destroy();
+            enemy.hp -= 20;
+            if (enemy.hp <= 0) {
+                blueKills++;
+                enemy.hp = 100;
+                enemy.setPosition(enemy.spawnX, 80);
+                checkScore(scene);
+            }
+        });
+    } else {
+        scene.physics.add.overlap(b, alliesGroup, (bolt, ally) => {
+            bolt.destroy();
+            ally.hp -= 18;
+            if (ally.hp <= 0) {
+                redKills++;
+                ally.hp = 100;
+                ally.setPosition(ally.spawnX, 80);
+                checkScore(scene);
+            }
+        });
+        scene.physics.add.overlap(b, player, (bolt) => {
+            bolt.destroy();
+            playerHP -= 14;
+            if (playerHP <= 0) {
+                redKills++;
+                playerHP = 100;
+                player.setPosition(100, 80);
+                checkScore(scene);
+            }
+        });
+    }
+    scene.time.delayedCall(1000, () => { if (b.active) b.destroy(); });
+}
+
+function checkScore(scene) {
+    scoreBoardText.setText('VANGUARD SQUAD ' + blueKills + '  -  ' + redKills + ' STRIKE TEAM (FIRST TO 12)');
+    if (!matchOver && (blueKills >= 12 || redKills >= 12)) {
+        matchOver = true;
+        let won = blueKills >= 12;
+        statusText.setText(won ? 'VICTORY! SQUAD DOMINATED!' : 'DEFEAT! STRIKE TEAM WON!');
+        scene.time.delayedCall(3000, () => window.location.href = 'index.html');
+    }
+}
+
+function update(time) {
+    if (matchOver) return;
+    if (player.body.touching.down || player.body.blocked.down) jumps = 0;
+
+    hpBar.clear();
+    hpBar.fillStyle(0x00ff88, 1).fillRect(player.x - 20, player.y - 40, 40 * (playerHP / 100), 5);
+
+    if (joyStickLeft.force > 6) {
+        let vx = Math.cos(joyStickLeft.rotation) * 240;
+        player.body.setVelocityX(vx);
+        facingDirection = vx < 0 ? Math.PI : 0;
+        player.setFlipX(vx < 0);
+        if (player.anims) player.anims.play('vanguard_run', true);
+    } else {
+        player.body.setVelocityX(0);
+        if (player.anims) player.anims.play('vanguard_idle', true);
+    }
+
+    if (isFiring && time > lastFired + 160) {
+        lastFired = time;
+        fireBolt(this, player.x, player.y, facingDirection, true);
+    }
+
+    alliesGroup.getChildren().forEach(ally => {
+        ally.tag.setPosition(ally.x, ally.y - 46);
+        let target = enemiesGroup.getChildren()[0];
+        if (target) {
+            let dir = target.x > ally.x ? 1 : -1;
+            ally.body.setVelocityX(dir * 110);
+            ally.setFlipX(dir < 0);
+            if (ally.body.blocked.down && Math.random() < 0.015) ally.body.setVelocityY(-400);
+            if (time > ally.lastShot + 650) {
+                ally.lastShot = time;
+                let ang = Phaser.Math.Angle.Between(ally.x, ally.y, target.x, target.y);
+                fireBolt(this, ally.x, ally.y, ang, true);
+            }
+        }
+    });
+
+    enemiesGroup.getChildren().forEach(enemy => {
+        enemy.tag.setPosition(enemy.x, enemy.y - 46);
+        let dir = player.x > enemy.x ? 1 : -1;
+        enemy.body.setVelocityX(dir * 115);
+        enemy.setFlipX(dir < 0);
+        if (enemy.body.blocked.down && Math.random() < 0.018) enemy.body.setVelocityY(-400);
+        if (time > enemy.lastShot + 750) {
+            enemy.lastShot = time;
+            let ang = Phaser.Math.Angle.Between(enemy.x, enemy.y, player.x, player.y);
+            fireBolt(this, enemy.x, enemy.y, ang, false);
+        }
+    });
+}
+</script>
+</body>
+</html>

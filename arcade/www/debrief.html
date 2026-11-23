@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Needful Thingz - Mission Debrief</title>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            margin: 0; padding: 16px;
+            background: radial-gradient(circle at center, #0f172a 0%, #020617 100%);
+            color: #e2e8f0; font-family: 'Segoe UI', Tahoma, sans-serif;
+            min-height: 100vh; display: flex; flex-direction: column;
+            align-items: center; justify-content: center; overflow-y: auto;
+        }
+        .card {
+            background: rgba(15, 23, 42, 0.95); border: 2px solid #00ffff;
+            border-radius: 12px; padding: 18px 24px; max-width: 620px; width: 100%;
+            text-align: center; box-shadow: 0 0 25px rgba(0, 255, 255, 0.25);
+        }
+        h1 { margin: 0 0 8px 0; font-size: 28px; letter-spacing: 2px; text-transform: uppercase; }
+        .win { color: #00ff88; text-shadow: 0 0 12px rgba(0,255,136,0.5); }
+        .lose { color: #ff3355; text-shadow: 0 0 12px rgba(255,51,85,0.5); }
+        .stats { font-size: 16px; color: #38bdf8; margin: 10px 0; font-weight: bold; }
+        .promo {
+            background: rgba(2, 132, 199, 0.15); border: 1px solid #0284c7;
+            border-radius: 8px; padding: 10px; margin: 12px 0; font-size: 12px; color: #bae6fd;
+        }
+        .btn-row { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 14px; }
+        .btn {
+            padding: 12px 20px; font-size: 14px; font-weight: bold; text-transform: uppercase;
+            border: none; border-radius: 8px; cursor: pointer; text-decoration: none;
+            color: #000; background: #00ffff; box-shadow: 0 0 12px rgba(0,255,255,0.4);
+        }
+        .btn-secondary { background: #f59e0b; color: #000; }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <h1 id="title-text" class="win">SECTOR CLEARED</h1>
+        <div class="stats" id="score-text">SCORE: 0 | REWARD: +500 CR</div>
+        <div class="promo">
+            <strong>KILL THE CLIPBOARD — RESOLVE BY NEEDFUL THINGZ</strong><br>
+            Streamline operations with the Resolve platform while your Vanguard squad reloads.
+        </div>
+        <div class="btn-row">
+            <a href="index.html" class="btn">RETURN TO ARMORY TERMINAL</a>
+            <a href="pvp1v1.html" class="btn btn-secondary">1V1 PROVING GROUNDS</a>
+        </div>
+    </div>
+    <script>
+        const params = new URLSearchParams(window.location.search);
+        const status = params.get('status') || 'win';
+        const score = params.get('score') || '1000';
+        const mode = params.get('mode') || 'campaign';
+        const titleEl = document.getElementById('title-text');
+        const scoreEl = document.getElementById('score-text');
+
+        let curCredits = parseInt(localStorage.getItem('nt_credits') || '1500', 10);
+        if (status === 'win') {
+            let reward = mode === 'battleroyale' ? 1000 : (mode === 'pvp1v1' ? 750 : 500);
+            curCredits += reward;
+            localStorage.setItem('nt_credits', curCredits.toString());
+            titleEl.textContent = mode === 'battleroyale' ? 'VICTORY ROYALE!' : (mode === 'pvp1v1' ? '1V1 PROVING GROUNDS VICTORY!' : 'SECTOR CLEARED!');
+            titleEl.className = 'win';
+            scoreEl.textContent = 'SCORE: ' + score + ' |EARNED: +' + reward + ' CR | BANK: ' + curCredits + ' CR';
+        } else {
+            titleEl.textContent = 'SQUAD ELIMINATED';
+            titleEl.className = 'lose';
+            scoreEl.textContent = 'SCORE: ' + score + ' | BANK: ' + curCredits + ' CR';
+        }
+    </script>
+</body>
+</html>

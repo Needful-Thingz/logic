@@ -3,980 +3,571 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Needful Thingz - Danger Room Arena</title>
-    <script src="https://cdn.jsdelivr.net/npm/phaser@3.55.2/dist/phaser.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/phaser3-rex-plugins@1.1.39/dist/rexvirtualjoystickplugin.min.js"></script>
-    <!-- Supabase Client Library -->
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <title>Vanguard X - Armory Terminal</title>
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap');
-        body { margin: 0; padding: 0; background-color: #121a12; overflow: hidden; } 
-        canvas { display: block; margin: 0 auto; }
+        * { box-sizing: border-box; }
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            min-height: 100vh;
+            background-color: #0b0f17;
+            color: #e0fbfc;
+            font-family: monospace;
+            overflow-y: auto;
+        }
+        .shell {
+            max-width: 920px;
+            margin: 0 auto;
+            padding: 10px 12px 24px 12px;
+        }
+        .panel {
+            background: #101824;
+            border: 1px solid #00aaff;
+            border-radius: 6px;
+            padding: 10px 12px;
+            margin-bottom: 10px;
+        }
+        .header-row {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+        h1 {
+            margin: 0;
+            font-size: 17px;
+            color: #00ffff;
+            letter-spacing: 1px;
+            cursor: pointer;
+        }
+        .badge {
+            display: inline-block;
+            margin-top: 3px;
+            padding: 2px 6px;
+            font-size: 10px;
+            border-radius: 3px;
+            background: #002b36;
+            color: #00ffff;
+            border: 1px solid #00ffff;
+        }
+        .op-box {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 6px;
+            background: #08121c;
+            border: 1px solid #00aaff;
+            border-radius: 5px;
+            padding: 5px 8px;
+        }
+        .op-box input {
+            width: 130px;
+            padding: 5px 7px;
+            background: #050a10;
+            color: #00ffcc;
+            border: 1px solid #00aaff;
+            border-radius: 3px;
+            font-family: monospace;
+            font-size: 12px;
+            font-weight: bold;
+            text-transform: uppercase;
+        }
+        .btn {
+            padding: 6px 10px;
+            border-radius: 4px;
+            font-family: monospace;
+            font-size: 11px;
+            font-weight: bold;
+            cursor: pointer;
+            border: none;
+            text-decoration: none;
+            display: inline-block;
+        }
+        .btn-cyan { background: #00ffff; color: #051018; }
+        .btn-amber { background: #2b1e00; color: #ffaa00; border: 1px solid #ffaa00; }
+        .credits {
+            font-size: 15px;
+            font-weight: bold;
+            color: #ffaa00;
+            background: #1b1405;
+            border: 1px solid #ffaa00;
+            padding: 5px 10px;
+            border-radius: 4px;
+        }
+        .pods-wrap {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+        .pod {
+            flex: 1 1 260px;
+            background: #111926;
+            border: 1px solid #1e3a4c;
+            border-radius: 6px;
+            padding: 10px;
+        }
+        .pod h3 {
+            margin: 0 0 6px 0;
+            font-size: 13px;
+            color: #00ffcc;
+            border-bottom: 1px solid #1e3a4c;
+            padding-bottom: 4px;
+        }
+        .pod label {
+            display: block;
+            font-size: 11px;
+            color: #88c0d0;
+            margin: 6px 0 2px 0;
+        }
+        .pod select {
+            width: 100%;
+            padding: 6px;
+            background: #080d14;
+            color: #ffffff;
+            border: 1px solid #2b4c63;
+            border-radius: 4px;
+            font-family: monospace;
+            font-size: 12px;
+        }
+        .sec-title {
+            font-size: 13px;
+            font-weight: bold;
+            color: #ffaa00;
+            margin: 0 0 8px 0;
+        }
+        .deploy-wrap {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        .btn-mode {
+            flex: 1 1 165px;
+            padding: 10px 8px;
+            background: #003b54;
+            color: #00ffff;
+            border: 1px solid #00ffff;
+            border-radius: 5px;
+            font-family: monospace;
+            font-size: 12px;
+            font-weight: bold;
+            cursor: pointer;
+            text-align: center;
+        }
+        .btn-mode.pvp { background: #38103a; color: #ff88ff; border-color: #ff44ff; }
+        .btn-mode.br  { background: #472700; color: #ffcc00; border-color: #ffaa00; }
+        .vault-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 7px 10px;
+            margin-bottom: 6px;
+            background: #09111a;
+            border: 1px solid #1c3344;
+            border-radius: 4px;
+        }
     </style>
 </head>
 <body>
+    <div class="shell">
+        <div class="panel header-row">
+            <div>
+                <h1 id="terminal-title">VANGUARD ARMORY TERMINAL</h1>
+                <div id="economy-badge" class="badge">PUBLIC AUDIT MODE (TAP TITLE 5X FOR FOUNDER)</div>
+            </div>
 
-<!-- GLOBAL HTML PAUSE BUTTON -->
-<div id="pauseBtn" style="position: absolute; top: 15px; right: 15px; background: #333; border: 2px solid #58a6ff; color: #fff; padding: 10px 20px; border-radius: 6px; cursor: pointer; font-family: 'Share Tech Mono', monospace; font-weight: bold; z-index: 100; font-size: 16px;">PAUSE</div>
+            <div class="op-box">
+                <span style="font-size:11px;">OP: <strong id="vx-active-callsign" style="color:#00ffcc;">VANGUARD_OP</strong></span>
+                <input id="vx-inline-name-input" type="text" maxlength="18" placeholder="ENTER USERNAME">
+                <button id="vx-inline-name-save" type="button" class="btn btn-cyan">SAVE</button>
+                <a href="login.html" class="btn btn-amber">ACCOUNT</a>
+            </div>
 
-<script>
-    // --- SUPABASE INITIALIZATION ---
-    const supabaseUrl = 'https://zndgwxlnwftschvwwvob.supabase.co';
-    const supabaseKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpuZGd3eGxud2Z0c2Nodnd3dm9iIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODY4MTg1MzksImV4cCI6MjEwMjM5NDUzOX0.jqXapcoBUOyG0TbE8AX0hKQQu6Pl_b-j2Qb-yrf8t6Q';
-    const supabase = window.supabase.createClient(supabaseUrl, supabaseKey);
+            <div id="credit-balance" class="credits">100 CR</div>
+        </div>
 
-    const config = {
-        type: Phaser.AUTO,
-        scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH, width: 800, height: 400 },
-        physics: { default: 'arcade', arcade: { gravity: { y: 800 }, debug: false } },
-        scene: { preload: preload, create: create, update: update },
-        backgroundColor: '#121a12' 
-    };
+        <div class="pods-wrap">
+            <div class="pod">
+                <h3>DROP POD 1 (LEAD)</h3>
+                <label>Operator Class</label>
+                <select id="p1-class" class="pod-sel">
+                    <option value="Vanguard" selected>Vanguard (Balanced)</option>
+                    <option value="Recon">Recon (Marksman)</option>
+                    <option value="Heavy">Heavy (Demolitions)</option>
+                </select>
+                <label>Primary Firearm</label>
+                <select id="p1-primary" class="pod-sel">
+                    <option value="Rifle" selected>Assault Rifle</option>
+                    <option value="Shotgun">Pump Shotgun</option>
+                    <option value="Pistol">Service Pistol</option>
+                </select>
+                <label>Secondary / Apex Firearm</label>
+                <select id="p1-secondary" class="pod-sel gear-sel">
+                    <option value="Shotgun" selected>Pump Shotgun</option>
+                    <option value="Sniper">Heavy Sniper</option>
+                    <option value="Rocket">RPG Launcher</option>
+                    <option value="Plasma_Devastator">APEX: Plasma Devastator</option>
+                    <option value="Arc_Lightning_Projector">APEX: Arc-Lightning Projector</option>
+                    <option value="Singularity_Cannon">APEX: Singularity Cannon</option>
+                </select>
+                <label>Ultimate Weapon (ULT)</label>
+                <select id="p1-ult" class="pod-sel gear-sel ult-select">
+                    <option value="drone_laser" selected>ULT: Assault Laser Drone</option>
+                    <option value="ult_pyro">ULT: Pyro Mortar Drone</option>
+                    <option value="ult_tesla">ULT: Tesla Arc Drone</option>
+                </select>
+                <label>Specialized Melee</label>
+                <select id="p1-melee" class="pod-sel">
+                    <option value="Whip" selected>Energy Whip</option>
+                    <option value="Katana">Cyber Katana</option>
+                    <option value="Sword">Broadsword</option>
+                    <option value="Knife">Combat Knife</option>
+                </select>
+            </div>
 
-    const game = new Phaser.Game(config);
-    
-    let player, joyStickLeft, platforms;
-    let uiElements = []; 
-    let meleeText, gunText, ammoText, grenadeText, actionText, rosterText, scoreText, centerMsgText;
-    let facingDirection = 0, currentScene, grenadesGroup; 
-    let score = 0;
-    
-    // --- DATABASE LOADOUT & AUTH TRACKING ---
-    let currentUserId = "REPLACE_WITH_LOGGED_IN_USER_ID";
-    let dbActivePrimary = 'Rifle';
-    let dbActiveMelee = 'Knife';
+            <div class="pod">
+                <h3>DROP POD 2 (SUPPORT)</h3>
+                <label>Operator Class</label>
+                <select id="p2-class" class="pod-sel">
+                    <option value="Recon" selected>Recon (Marksman)</option>
+                    <option value="Vanguard">Vanguard (Balanced)</option>
+                    <option value="Heavy">Heavy (Demolitions)</option>
+                </select>
+                <label>Primary Firearm</label>
+                <select id="p2-primary" class="pod-sel">
+                    <option value="Rifle" selected>Assault Rifle</option>
+                    <option value="Shotgun">Pump Shotgun</option>
+                    <option value="Pistol">Service Pistol</option>
+                </select>
+                <label>Secondary / Apex Firearm</label>
+                <select id="p2-secondary" class="pod-sel gear-sel">
+                    <option value="Sniper" selected>Heavy Sniper</option>
+                    <option value="Shotgun">Pump Shotgun</option>
+                    <option value="Rocket">RPG Launcher</option>
+                    <option value="Plasma_Devastator">APEX: Plasma Devastator</option>
+                    <option value="Arc_Lightning_Projector">APEX: Arc-Lightning Projector</option>
+                    <option value="Singularity_Cannon">APEX: Singularity Cannon</option>
+                </select>
+                <label>Ultimate Weapon (ULT)</label>
+                <select id="p2-ult" class="pod-sel gear-sel ult-select">
+                    <option value="drone_laser" selected>ULT: Assault Laser Drone</option>
+                    <option value="ult_pyro">ULT: Pyro Mortar Drone</option>
+                    <option value="ult_tesla">ULT: Tesla Arc Drone</option>
+                </select>
+                <label>Specialized Melee</label>
+                <select id="p2-melee" class="pod-sel">
+                    <option value="Knife" selected>Combat Knife</option>
+                    <option value="Katana">Cyber Katana</option>
+                    <option value="Whip">Energy Whip</option>
+                    <option value="Sword">Broadsword</option>
+                </select>
+            </div>
 
-    // --- MULTIPLAYER NETWORK VARIABLES ---
-    let matchId = new URLSearchParams(window.location.search).get('match_id') || 'default_lobby';
-    let myPlayerId = 'player_' + Math.random().toString(36).substr(2, 9);
-    let room;
-    let opponents = {};
-    let networkTickRate = 1000 / 15; // Target 15 Updates Per Second
-    let lastNetworkUpdate = 0;
+            <div class="pod">
+                <h3>DROP POD 3 (ANCHOR)</h3>
+                <label>Operator Class</label>
+                <select id="p3-class" class="pod-sel">
+                    <option value="Heavy" selected>Heavy (Demolitions)</option>
+                    <option value="Vanguard">Vanguard (Balanced)</option>
+                    <option value="Recon">Recon (Marksman)</option>
+                </select>
+                <label>Primary Firearm</label>
+                <select id="p3-primary" class="pod-sel">
+                    <option value="Shotgun" selected>Pump Shotgun</option>
+                    <option value="Rifle">Assault Rifle</option>
+                    <option value="Pistol">Service Pistol</option>
+                </select>
+                <label>Secondary / Apex Firearm</label>
+                <select id="p3-secondary" class="pod-sel gear-sel">
+                    <option value="Rocket" selected>RPG Launcher</option>
+                    <option value="Sniper">Heavy Sniper</option>
+                    <option value="Shotgun">Pump Shotgun</option>
+                    <option value="Plasma_Devastator">APEX: Plasma Devastator</option>
+                    <option value="Arc_Lightning_Projector">APEX: Arc-Lightning Projector</option>
+                    <option value="Singularity_Cannon">APEX: Singularity Cannon</option>
+                </select>
+                <label>Ultimate Weapon (ULT)</label>
+                <select id="p3-ult" class="pod-sel gear-sel ult-select">
+                    <option value="drone_laser" selected>ULT: Assault Laser Drone</option>
+                    <option value="ult_pyro">ULT: Pyro Mortar Drone</option>
+                    <option value="ult_tesla">ULT: Tesla Arc Drone</option>
+                </select>
+                <label>Specialized Melee</label>
+                <select id="p3-melee" class="pod-sel">
+                    <option value="Sword" selected>Broadsword</option>
+                    <option value="Katana">Cyber Katana</option>
+                    <option value="Whip">Energy Whip</option>
+                    <option value="Knife">Combat Knife</option>
+                </select>
+            </div>
+        </div>
 
-    // --- STAT TRACKING VARIABLES ---
-    let currentMatchShotsFired = 0;
-    let currentMatchShotsHit = 0;
-    
-    // Expanded with Katana
-    const weaponArmory = {
-        'Knife':  { name: 'Combat Knife', damage: 28, reach: 40, pierce: 0.15, stun: 0, speed: 80, color: 0xcccccc },
-        'Sword':  { name: 'Broadsword',   damage: 35, reach: 75, pierce: 0.50, stun: 0, speed: 150, color: 0xff3333 },
-        'Whip':   { name: 'Energy Whip',  damage: 12, reach: 240, pierce: 0.90, stun: 1.0, speed: 250, color: 0x00ffff },
-        'Katana': { name: 'Cyber Katana', damage: 45, reach: 90, pierce: 0.60, stun: 0, speed: 120, color: 0xff00ff }
-    };
-    let weaponKeys = ['Knife', 'Sword', 'Whip', 'Katana'];
-    
-    // Expanded with Plasma Rifle
-    const gunArmory = {
-        'Pistol':   { name: 'Service Pistol', damage: 15, fireRate: 300, speed: 900, count: 1, color: 0xcccccc, lifespan: 1000 },
-        'Shotgun':  { name: 'Pump Shotgun',   damage: 10, fireRate: 800, speed: 850, count: 5, color: 0xffaa00, lifespan: 450 }, 
-        'Rifle':    { name: 'Assault Rifle',  damage: 8,  fireRate: 100, speed: 1200,count: 1, color: 0x00ff00, lifespan: 800 },
-        'Sniper':   { name: 'Heavy Sniper',   damage: 60, fireRate: 1200,speed: 2000,count: 1, color: 0xff00ff, lifespan: 1500 },
-        'Plasma':   { name: 'Plasma Rifle',   damage: 25, fireRate: 150, speed: 1500,count: 1, color: 0x00ffff, lifespan: 1000 },
-        'GrenadeL': { name: 'Grenade Tube',   damage: 45, fireRate: 800, speed: 500, count: 1, color: 0xff5500, lifespan: 1200 },
-        'Rocket':   { name: 'RPG Launcher',   damage: 90, fireRate: 1000,speed: 900, count: 1, color: 0xff0000, lifespan: 2000 }
-    };
-    let gunKeys = ['Pistol', 'Shotgun', 'Rifle', 'Sniper', 'Plasma', 'GrenadeL', 'Rocket'];
-    
-    const ordnanceArmory = { 
-        'Frag': { name: 'Frag Grenade', damage: 55, radius: 120, fuse: 750, maxAmmo: 3, cooldown: 800, color: 0x00ff00 } 
-    };
-    let activeOrdnance = ordnanceArmory['Frag'];
+        <div class="panel">
+            <div class="sec-title">COMBAT DEPLOYMENT SECTORS</div>
+            <div class="deploy-wrap">
+                <button type="button" class="btn-mode" data-target="level1.html">STAGE 1: OUTPOST</button>
+                <button type="button" class="btn-mode" data-target="level2.html">STAGE 2: REFINERY</button>
+                <button type="button" class="btn-mode" data-target="level3.html">STAGE 3: FOUNDRY</button>
+                <button type="button" class="btn-mode" data-target="level4.html">STAGE 4: CITADEL</button>
+                <button type="button" class="btn-mode br" data-target="battleroyale.html">BATTLE ROYALE</button>
+                <button type="button" class="btn-mode pvp" data-target="teambattle.html">3V3 TEAM BATTLE</button>
+                <button type="button" class="btn-mode pvp" data-target="pvp1v1.html">1V1 PROVING GROUNDS</button>
+                <button type="button" class="btn-mode" data-target="arena.html">ENDLESS HORDE</button>
+            </div>
+        </div>
 
-    let savedRoster = localStorage.getItem('nt_roster');
-    const playerRoster = savedRoster ? JSON.parse(savedRoster) : [
-        { name: "Vanguard", spriteKey: 'vanguard', color: 0x00aaff, melee: 'Whip',  gun1: 'Rifle', gun2: 'Shotgun' },
-        { name: "Recon",    spriteKey: 'recon',    color: 0xaaaa00, melee: 'Knife', gun1: 'Rifle', gun2: 'Sniper' },
-        { name: "Heavy",    spriteKey: 'heavy',    color: 0xaa00ff, melee: 'Sword', gun1: 'Rifle', gun2: 'Rocket' }
-    ];
-    
-    let currentRosterIndex = 0, activeCharDef = playerRoster[currentRosterIndex];
-    let playerHealth = 100, jumps = 0, playerHealthBar; 
-    let currentWeaponIndex = 0, activeWeapon = weaponArmory[dbActiveMelee] || weaponArmory['Knife'];
-    
-    let activeGun = gunArmory[dbActivePrimary] || gunArmory['Rifle'];
-    let usingPrimaryGun = true; 
-    
-    let lastFiredTime = 0;
-    let currentOrdnanceAmmo = 3, lastTossedTime = 0;
-    
-    let specialCharge = 0, specialReady = false, meleeHitbox;
-    const specialMax = 100;
-    let specialButton, specialGraphics;
-    let droneActive = false, drone, lastDroneFire = 0;
-    
-    let comboStep = 0, isAttacking = false, inputBuffered = false, canCancel = false;
-    let attackActiveTimer, attackRecoveryTimer;
-    let isBlocking = false, isDashing = false, canDash = true, isInvincible = false, isSpawning = false;
-    let isFiring = false; 
-    
-    let enemiesGroup, enemyProjectiles, spawnTimer;
-    let spawnRate = 2500; 
+        <div class="panel">
+            <div class="sec-title">ARMORY VAULT (APEX FIREARMS &amp; ULT DRONES)</div>
+            <div id="vault-items"></div>
+        </div>
+    </div>
 
-    // --- ARENA BOSS VARIABLES ---
-    let arenaBossActive = false;
-    let goliathDefeated = false;
-    let siegeTankDefeated = false;
-    let activeBoss = null;
-    let bossAIEvent;
+    <script>
+        const SB_URL = 'https://zndgwxlnwftschvwwvob.supabase.co';
+        const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpuZGd3eGxud2Z0c2Nodnd3dm9iIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODY4MTg1MzksImV4cCI6MjEwMjM5NDUzOX0.jqXapcoBUOyG0TbE8AX0hKQQu6Pl_b-j2Qb-yrf8t6Q';
 
-    function preload() {
-        this.load.plugin('rexvirtualjoystickplugin', 'https://cdn.jsdelivr.net/npm/phaser3-rex-plugins@1.1.39/dist/rexvirtualjoystickplugin.min.js', true);
-        this.load.image('bg1', 'assets/bg1.png');
-        this.load.image('bg2', 'assets/bg2.png');
-        this.load.image('bg3', 'assets/bg3.png');
-        this.load.image('floorTile', 'assets/bg4.png');
+        const GEAR_CATALOG = [
+            { key: 'Plasma_Devastator',       name: 'APEX: Plasma Devastator',       cost: 2500, dbCol: 'unlock_plasma_devastator', kind: 'APEX Firearm' },
+            { key: 'Arc_Lightning_Projector', name: 'APEX: Arc-Lightning Projector', cost: 3000, dbCol: 'unlock_arc_lightning',     kind: 'APEX Firearm' },
+            { key: 'Singularity_Cannon',      name: 'APEX: Singularity Cannon',      cost: 4000, dbCol: 'unlock_singularity_cannon', kind: 'APEX Firearm' },
+            { key: 'ult_pyro',                name: 'ULT: Pyro Mortar Drone',        cost: 3500, dbCol: 'unlock_ult_pyro',          kind: 'ULT Drone' },
+            { key: 'ult_tesla',               name: 'ULT: Tesla Arc Drone',          cost: 4500, dbCol: 'unlock_ult_tesla',         kind: 'ULT Drone' }
+        ];
 
-        this.load.spritesheet('vanguard', 'assets/vanguard.png', { frameWidth: 56, frameHeight: 37 });
-        this.load.spritesheet('recon', 'assets/recon.png', { frameWidth: 56, frameHeight: 37 });
-        this.load.spritesheet('heavy', 'assets/heavy.png', { frameWidth: 56, frameHeight: 37 });
-        this.load.spritesheet('grunt', 'assets/enemy.grunt.png', { frameWidth: 56, frameHeight: 37 });
-        
-        // Load the bosses!
-        this.load.spritesheet('boss', 'assets/mechasphere.png', { frameWidth: 160, frameHeight: 160 });
-        this.load.spritesheet('boss_lvl2', 'assets/boss_lvl2.png', { frameWidth: 96, frameHeight: 96 });
-    }
+        const spriteMap = { Vanguard: 'vanguard', Recon: 'recon', Heavy: 'heavy' };
+        const colorMap  = { Vanguard: 0x00aaff,   Recon: 0xaaaa00, Heavy: 0xaa00ff };
 
-    async function fetchPlayerLoadout() {
-        const { data: { session } } = await supabase.auth.getSession();
-        if (session) {
-            currentUserId = session.user.id;
-            myPlayerId = currentUserId; // Set the network ID to the real user ID if logged in
-            const { data, error } = await supabase
-                .from('players')
-                .select('active_primary, active_melee')
-                .eq('id', currentUserId)
-                .single();
+        function isFounderMode() {
+            return localStorage.getItem('nt_economy_mode') === 'founder';
+        }
 
-            if (data) {
-                const primaryMap = {
-                    'assault_rifle': 'Rifle',
-                    'shotgun': 'Shotgun',
-                    'sniper': 'Sniper',
-                    'plasma': 'Plasma',
-                    'rpg': 'Rocket'
+        function getUnlockedItems() {
+            if (isFounderMode()) return GEAR_CATALOG.map(g => g.key);
+            try {
+                const arr = JSON.parse(localStorage.getItem('nt_unlocked_items') || '[]');
+                return Array.isArray(arr) ? arr : [];
+            } catch (e) { return []; }
+        }
+
+        function isItemUnlocked(key) {
+            const item = GEAR_CATALOG.find(g => g.key === key);
+            if (!item) return true;
+            if (isFounderMode()) return true;
+            return getUnlockedItems().includes(item.key);
+        }
+
+        function saveSquadLoadout() {
+            const defaultSecs = { Vanguard: 'Shotgun', Recon: 'Sniper', Heavy: 'Rocket' };
+            const roster = [1, 2, 3].map(i => {
+                const cls = document.getElementById('p' + i + '-class').value;
+                const gun1 = document.getElementById('p' + i + '-primary').value;
+                let gun2 = document.getElementById('p' + i + '-secondary').value;
+                if (!isItemUnlocked(gun2)) gun2 = defaultSecs[cls] || 'Shotgun';
+                if (gun2 === gun1) gun2 = (gun1 === 'Shotgun') ? (cls === 'Heavy' ? 'Rocket' : 'Rifle') : 'Shotgun';
+                let ultUnit = document.getElementById('p' + i + '-ult').value;
+                if (!isItemUnlocked(ultUnit)) ultUnit = 'drone_laser';
+                const melee = document.getElementById('p' + i + '-melee').value;
+                return {
+                    name: cls,
+                    spriteKey: spriteMap[cls] || 'vanguard',
+                    color: colorMap[cls] || 0x00aaff,
+                    melee: melee,
+                    gun1: gun1,
+                    gun2: gun2,
+                    ultUnit: ultUnit
                 };
-                const meleeMap = {
-                    'combat_knife': 'Knife',
-                    'katana': 'Katana'
-                };
-                dbActivePrimary = primaryMap[data.active_primary] || 'Rifle';
-                dbActiveMelee = meleeMap[data.active_melee] || 'Knife';
-            }
+            });
+            localStorage.setItem('nt_roster', JSON.stringify(roster));
+            localStorage.setItem('nt_ult_unit', roster[0].ultUnit);
         }
-    }
 
-    async function create() {
-        currentScene = this; 
-        this.input.addPointer(5);
-        
-        // Fetch user loadout before building the UI or spawning the player
-        await fetchPlayerLoadout();
+        function syncPlayerRowToSupabase(patchObj) {
+            try {
+                const rawSession = localStorage.getItem('sb-zndgwxlnwftschvwwvob-auth-token');
+                if (!rawSession || typeof window.fetch !== 'function') return;
+                const parsed = JSON.parse(rawSession);
+                const token = parsed && parsed.access_token;
+                const userId = parsed && parsed.user && parsed.user.id;
+                if (!token || !userId) return;
 
-        let dGraphics = this.make.graphics({x: 0, y: 0, add: false});
-        dGraphics.fillStyle(0x222222, 1);
-        dGraphics.fillRoundedRect(0, 6, 20, 12, 4); 
-        dGraphics.fillStyle(0x777777, 1);
-        dGraphics.fillRect(6, 2, 8, 20); 
-        dGraphics.fillStyle(0x00ffff, 1);
-        dGraphics.fillCircle(16, 12, 5); 
-        dGraphics.fillStyle(0xffffff, 1);
-        dGraphics.fillCircle(17, 11, 2); 
-        dGraphics.generateTexture('drone_tex', 24, 24); 
+                window.fetch(SB_URL + '/rest/v1/players?id=eq.' + encodeURIComponent(userId), {
+                    method: 'PATCH',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'apikey': SB_KEY,
+                        'Authorization': 'Bearer ' + token,
+                        'Prefer': 'return=minimal'
+                    },
+                    body: JSON.stringify(Object.assign({ updated_at: new Date().toISOString() }, patchObj))
+                }).catch(() => {});
+            } catch (e) {}
+        }
 
-        this.physics.world.setBounds(0, 0, 800, 400);
-        this.physics.world.setBoundsCollision(true, true, true, false); 
-
-        let bg1Height = this.textures.get('bg1').getSourceImage().height;
-        let scale1 = 400 / bg1Height;
-        this.add.tileSprite(0, 0, 800 / scale1, bg1Height, 'bg1').setOrigin(0, 0).setScale(scale1); 
-
-        let bg2Height = this.textures.get('bg2').getSourceImage().height;
-        let scale2 = 400 / bg2Height;
-        this.add.tileSprite(0, 400, 800 / scale2, bg2Height, 'bg2').setOrigin(0, 1).setScale(scale2); 
-
-        let bg3Height = this.textures.get('bg3').getSourceImage().height;
-        let scale3 = 400 / bg3Height;
-        this.add.tileSprite(0, 400, 800 / scale3, bg3Height, 'bg3').setOrigin(0, 1).setScale(scale3);
-
-        grenadesGroup = this.physics.add.group(); 
-        enemiesGroup = this.physics.add.group();
-        enemyProjectiles = this.physics.add.group();
-        platforms = this.physics.add.staticGroup();
-
-        platforms.add(this.add.tileSprite(400, 390, 800, 32, 'floorTile')); 
-        platforms.add(this.add.tileSprite(150, 250, 100, 16, 'floorTile'));
-        platforms.add(this.add.tileSprite(650, 250, 100, 16, 'floorTile'));
-
-        player = this.physics.add.sprite(400, 200, activeCharDef.spriteKey); 
-        player.setScale(2);
-        player.setCollideWorldBounds(true);
-        player.body.setSize(18, 37); 
-        player.body.setOffset(19, 0); 
-
-        const charKeys = ['vanguard', 'recon', 'heavy', 'grunt'];
-        charKeys.forEach(char => {
-            this.anims.create({ key: `${char}_unarmed_idle`, frames: this.anims.generateFrameNumbers(char, { start: 50, end: 50 }), frameRate: 4, repeat: -1 });
-            this.anims.create({ key: `${char}_run_normal`, frames: this.anims.generateFrameNumbers(char, { start: 62, end: 67 }), frameRate: 12, repeat: -1 });
-            this.anims.create({ key: `${char}_punch_right`, frames: this.anims.generateFrameNumbers(char, { start: 91, end: 95 }), frameRate: 15 });
-            this.anims.create({ key: `${char}_punch_left`, frames: this.anims.generateFrameNumbers(char, { start: 96, end: 100 }), frameRate: 15 });
-            this.anims.create({ key: `${char}_whip_stand`, frames: this.anims.generateFrameNumbers(char, { start: 117, end: 124 }), frameRate: 15 });
-            this.anims.create({ key: `${char}_die`, frames: this.anims.generateFrameNumbers(char, { start: 125, end: 129 }), frameRate: 8, repeat: 0 });
-        });
-
-        this.anims.create({ key: 'boss_walk', frames: this.anims.generateFrameNumbers('boss', { start: 0, end: 7 }), frameRate: 6, repeat: -1 });
-        this.anims.create({ key: 'boss_shoot', frames: this.anims.generateFrameNumbers('boss', { start: 8, end: 15 }), frameRate: 10, repeat: 0 });
-        this.anims.create({ key: 'boss_slam', frames: this.anims.generateFrameNumbers('boss', { start: 16, end: 23 }), frameRate: 8, repeat: 0 });
-        this.anims.create({ key: 'boss_die', frames: this.anims.generateFrameNumbers('boss', { start: 24, end: 31 }), frameRate: 8, repeat: 0 });
-
-        meleeHitbox = this.add.rectangle(-100, -100, 40, 20, 0xffffff).setAlpha(0);
-        this.physics.add.existing(meleeHitbox); meleeHitbox.body.setAllowGravity(false);
-
-        playerHealthBar = this.add.graphics().setDepth(10);
-
-        this.physics.add.collider(player, platforms);
-        this.physics.add.collider(enemiesGroup, platforms); 
-        this.physics.add.collider(grenadesGroup, platforms);
-        
-        this.physics.add.overlap(grenadesGroup, enemiesGroup, (nade, enemy) => {
-            if (nade.active && enemy.active && enemy.enemyData.state !== 'dead') {
-                explodeGrenade(nade);
+        function purchaseVaultItem(key) {
+            const item = GEAR_CATALOG.find(g => g.key === key);
+            if (!item || isItemUnlocked(key)) return;
+            let credits = parseInt(localStorage.getItem('nt_credits') || '100', 10);
+            if (credits < item.cost) {
+                alert('INSUFFICIENT CREDITS: ' + item.name + ' costs ' + item.cost.toLocaleString() + ' CR (Balance: ' + credits.toLocaleString() + ' CR).');
+                return;
             }
-        });
+            credits -= item.cost;
+            localStorage.setItem('nt_credits', String(credits));
+            const unlocked = getUnlockedItems();
+            if (!unlocked.includes(key)) unlocked.push(key);
+            localStorage.setItem('nt_unlocked_items', JSON.stringify(unlocked));
 
-        this.physics.add.overlap(player, enemyProjectiles, (p, proj) => { proj.destroy(); playerTakeDamage(proj.dmg, proj.x); });
+            const dbPatch = { credits: credits };
+            dbPatch[item.dbCol] = true;
+            syncPlayerRowToSupabase(dbPatch);
 
-        // --- SUPABASE REALTIME MULTIPLAYER SETUP ---
-        room = supabase.channel(`match_${matchId}`);
+            refreshArmoryUI();
+            alert('UNLOCKED: ' + item.name + ' is now ready in your Drop Pods!');
+        }
 
-        room.on('presence', { event: 'sync' }, () => {
-            syncOpponents(room.presenceState());
-        });
-
-        room.on('broadcast', { event: 'player_action' }, (payload) => {
-            updateOpponentState(payload.payload);
-        });
-
-        room.subscribe(async (status) => {
-            if (status === 'SUBSCRIBED') {
-                await room.track({ 
-                    id: myPlayerId, 
-                    x: player.x, 
-                    y: player.y,
-                    spriteKey: activeCharDef.spriteKey 
-                });
-            }
-        });
-        // -------------------------------------------
-
-        let savedCredits = parseInt(localStorage.getItem('nt_credits')) || 0;
-        this.registry.set('credits', savedCredits);
-
-        uiElements.push(this.add.text(10, 10, 'Melee: ', { fontSize: '12px', fill: '#ffffff', backgroundColor: '#000000' })); meleeText = uiElements[uiElements.length-1];
-        uiElements.push(this.add.text(10, 25, 'Gun: ', { fontSize: '12px', fill: '#ffff00', backgroundColor: '#000000' })); gunText = uiElements[uiElements.length-1];
-        uiElements.push(this.add.text(10, 40, `Ammo: ∞`, { fontSize: '14px', fill: '#00ffff', fontStyle: 'bold', backgroundColor: '#000000' })); ammoText = uiElements[uiElements.length-1];
-        uiElements.push(this.add.text(10, 60, `Nades: `, { fontSize: '14px', fill: '#00ff00', fontStyle: 'bold', backgroundColor: '#000000' })); grenadeText = uiElements[uiElements.length-1];
-        uiElements.push(this.add.text(400, 20, 'Ready', { fontSize: '18px', fill: '#ffffff', fontStyle: 'bold', backgroundColor: '#000000' }).setOrigin(0.5)); actionText = uiElements[uiElements.length-1];
-        uiElements.push(this.add.text(400, 40, 'TEAM: 3 LIVES', { fontSize: '14px', fill: '#00ffff', fontStyle: 'bold', backgroundColor: '#000000' }).setOrigin(0.5)); rosterText = uiElements[uiElements.length-1];
-        
-        uiElements.push(this.add.text(400, 65, 'SCORE: 0 | CREDITS: ' + savedCredits, { fontSize: '20px', fill: '#ffaa00', fontStyle: 'bold', backgroundColor: '#000000' }).setOrigin(0.5)); 
-        scoreText = uiElements[uiElements.length-1];
-        
-        uiElements.push(this.add.text(400, 150, '', { fontSize: '32px', fill: '#ff0000', fontStyle: 'bold', stroke: '#000', strokeThickness: 6 }).setOrigin(0.5).setAlpha(0)); centerMsgText = uiElements[uiElements.length-1];
-
-        joyStickLeft = this.plugins.get('rexvirtualjoystickplugin').add(this, { x: 120, y: 300, radius: 50, base: this.add.circle(0, 0, 60, 0x888888).setAlpha(0.3), thumb: this.add.circle(0, 0, 30, 0xcccccc).setAlpha(0.5), dir: '8dir', forceMin: 16 });
-
-        const btnFire = this.add.circle(650, 340, 40, 0xff0000).setAlpha(0.6).setInteractive(); uiElements.push(btnFire); uiElements.push(this.add.text(650, 340, 'FIRE', { fontSize: '18px', fill: '#fff', fontStyle: 'bold' }).setOrigin(0.5)); btnFire.on('pointerdown', () => { isFiring = true; }); btnFire.on('pointerup', () => { isFiring = false; }); btnFire.on('pointerout', () => { isFiring = false; });
-        const btnJump = this.add.circle(740, 340, 40, 0x00ffff).setAlpha(0.6).setInteractive(); uiElements.push(btnJump); uiElements.push(this.add.text(740, 340, 'JUMP', { fontSize: '16px', fill: '#000', fontStyle: 'bold' }).setOrigin(0.5)); btnJump.on('pointerdown', () => { if (!isAttacking && !isBlocking && !isDashing && jumps < 3 && !isSpawning) { player.body.setVelocityY(-450); jumps++; actionText.setText('Jump: ' + jumps + '/3'); } });
-        
-        const btnSwap = this.add.circle(560, 280, 25, 0x8800ff).setAlpha(0.7).setInteractive(); uiElements.push(btnSwap); uiElements.push(this.add.text(560, 280, 'SWAP', { fontSize: '12px', fill: '#fff', fontStyle: 'bold' }).setOrigin(0.5)); 
-        btnSwap.on('pointerdown', () => { 
-            if (isSpawning || playerHealth <= 0) return; 
-            usingPrimaryGun = !usingPrimaryGun; 
-            activeGun = usingPrimaryGun ? (gunArmory[dbActivePrimary] || gunArmory['Rifle']) : (gunArmory[activeCharDef.gun2] || gunArmory['Shotgun']); 
-            gunText.setText('Gun: ' + activeGun.name); 
-            actionText.setText(`EQUIPPED: ${activeGun.name.toUpperCase()}`); 
-        });
-
-        const btnDefend = this.add.circle(560, 340, 25, 0x888888).setAlpha(0.8).setInteractive(); uiElements.push(btnDefend); uiElements.push(this.add.text(560, 340, 'DEF', { fontSize: '14px', fill: '#fff', fontStyle: 'bold' }).setOrigin(0.5)); btnDefend.on('pointerdown', () => { if (isAttacking || isDashing || isSpawning) return; if (joyStickLeft.left || joyStickLeft.right) { if (canDash) executeDash(); } else { isBlocking = true; player.setTint(0x888888); actionText.setText('BLOCKING'); } }); btnDefend.on('pointerup', releaseBlock); btnDefend.on('pointerout', releaseBlock); function releaseBlock() { if (isBlocking) { isBlocking = false; player.clearTint(); actionText.setText('Ready'); } }
-        const btnMelee = this.add.circle(620, 270, 25, 0xffaa00).setAlpha(0.6).setInteractive(); uiElements.push(btnMelee); uiElements.push(this.add.text(620, 270, 'HIT', { fontSize: '14px', fill: '#000', fontStyle: 'bold' }).setOrigin(0.5)); btnMelee.on('pointerdown', () => { if (isBlocking || isDashing || isSpawning) return; if (!isAttacking) executeAttack(1); else { inputBuffered = true; if (canCancel && comboStep < 3) triggerNextHit(); } });
-        const btnToss = this.add.circle(680, 200, 25, 0x00cc00).setAlpha(0.6).setInteractive(); uiElements.push(btnToss); uiElements.push(this.add.text(680, 200, 'TOSS', { fontSize: '14px', fill: '#fff', fontStyle: 'bold' }).setOrigin(0.5)); btnToss.on('pointerdown', tossGrenade);
-        const btnHeavy = this.add.circle(620, 190, 25, 0xff3300).setAlpha(0.7).setInteractive(); uiElements.push(btnHeavy); uiElements.push(this.add.text(620, 190, 'HVY', { fontSize: '14px', fill: '#fff', fontStyle: 'bold' }).setOrigin(0.5)); btnHeavy.on('pointerdown', () => { if (!isBlocking && !isDashing && !isAttacking && !isSpawning) executeHeavyAttack(); });
-
-        specialButton = this.add.circle(750, 200, 30, 0x555555).setAlpha(0.7).setInteractive(); uiElements.push(specialButton);
-        const specialButtonT = this.add.text(750, 200, 'ULT', { fontSize: '16px', fill: '#fff', fontStyle: 'bold' }).setOrigin(0.5); uiElements.push(specialButtonT);
-        specialGraphics = this.add.graphics(); uiElements.push(specialGraphics);
-        
-        specialButton.on('pointerdown', () => {
-            if (specialReady && !isAttacking && !isBlocking && !isSpawning) {
-                droneActive = true;
-                actionText.setText('DRONE DEPLOYED!');
-                drone = currentScene.physics.add.sprite(player.x, player.y - 40, 'drone_tex');
-                drone.body.setAllowGravity(false);
-                currentScene.time.delayedCall(10000, () => {
-                    droneActive = false;
-                    if(drone) drone.destroy();
-                    actionText.setText('DRONE OFFLINE');
-                    currentScene.time.delayedCall(1000, () => actionText.setText('Ready'));
-                });
-                specialCharge = 0; specialReady = false; specialButton.setFillStyle(0x555555); specialGraphics.clear();
-            }
-        });
-
-        uiElements.forEach(el => { if (el.setScrollFactor) el.setScrollFactor(0); });
-        joyStickLeft.base.setScrollFactor(0); joyStickLeft.thumb.setScrollFactor(0);
-        
-        applyCharacterLoadout();
-        startSpawner();
-    }
-
-    function startSpawner() {
-        if(spawnTimer) spawnTimer.remove();
-        spawnTimer = currentScene.time.addEvent({
-            delay: spawnRate,
-            callback: () => {
-                if (playerHealth > 0 && !arenaBossActive) {
-                    let xPos = Phaser.Math.Between(0, 1) === 0 ? 50 : 750;
-                    spawnEnemyAt(xPos, 300);
-                    if(spawnRate > 800) spawnRate -= 50; 
-                    startSpawner(); 
+        function refreshArmoryUI() {
+            if (!isFounderMode()) {
+                localStorage.setItem('nt_economy_mode', 'public');
+                if (!localStorage.getItem('nt_credits') || parseInt(localStorage.getItem('nt_credits'), 10) >= 90000) {
+                    localStorage.setItem('nt_credits', '100');
                 }
             }
-        });
-    }
+            const credits = parseInt(localStorage.getItem('nt_credits') || '100', 10);
+            document.getElementById('credit-balance').textContent = credits.toLocaleString() + ' CR';
 
-    function spawnGoliathBoss() {
-        arenaBossActive = true;
-        showCenterMessage("WARNING: GOLIATH MECH", '#ff0000');
-        enemiesGroup.getChildren().forEach(e => { if(!e.enemyData.isBoss) triggerEnemyDeath(e); });
-
-        currentScene.time.delayedCall(2000, () => {
-            activeBoss = currentScene.physics.add.sprite(750, 100, 'boss');
-            activeBoss.setScale(1.2); activeBoss.setFlipX(true);
-            activeBoss.body.setCollideWorldBounds(true); activeBoss.body.setImmovable(true); activeBoss.body.setAllowGravity(true);
-            activeBoss.setDepth(15);
-            activeBoss.enemyData = { isBoss: true, bossType: 1, hp: 1000, maxHp: 1000, armor: 400, maxArmor: 400, state: 'active', isStunned: false };
-            enemiesGroup.add(activeBoss);
-            bossAIEvent = currentScene.time.addEvent({ delay: 3000, callback: runGoliathPattern, loop: true });
-        });
-    }
-
-    function runGoliathPattern() {
-        if (!activeBoss || !activeBoss.active || playerHealth <= 0) return;
-        let attackType = Phaser.Math.Between(1, 2);
-        activeBoss.body.setVelocityX(0); 
-
-        if (attackType === 1) {
-            activeBoss.anims.play('boss_shoot', true);
-            currentScene.time.delayedCall(400, () => { 
-                if(!activeBoss.active) return;
-                for (let i = -2; i <= 2; i++) {
-                    let bullet = currentScene.add.rectangle(activeBoss.x - 110, activeBoss.y - 20, 20, 20, 0xff5500); 
-                    currentScene.physics.add.existing(bullet); enemyProjectiles.add(bullet); bullet.body.setAllowGravity(false);
-                    let angle = Math.PI + (i * 0.15); 
-                    currentScene.physics.velocityFromRotation(angle, 700, bullet.body.velocity); bullet.rotation = angle; bullet.dmg = 20; 
-                    currentScene.time.delayedCall(3000, () => { if(bullet.active) bullet.destroy(); });
-                }
-            });
-            currentScene.time.delayedCall(1200, () => { if(activeBoss.active) { activeBoss.anims.play('boss_walk', true); } });
-        } else {
-            activeBoss.anims.play('boss_slam', true); 
-            currentScene.time.delayedCall(600, () => { 
-                if(!activeBoss.active) return; 
-                currentScene.cameras.main.shake(200, 0.01); 
-                let shockwave = currentScene.add.rectangle(activeBoss.x - 80, 360, 40, 60, 0x00ffff); 
-                currentScene.physics.add.existing(shockwave); enemyProjectiles.add(shockwave);
-                shockwave.body.setAllowGravity(false); shockwave.body.setVelocityX(-500); shockwave.dmg = 35; 
-                currentScene.time.delayedCall(3000, () => { if(shockwave.active) shockwave.destroy(); });
-            });
-            currentScene.time.delayedCall(1200, () => { if(activeBoss.active) { activeBoss.anims.play('boss_walk', true); } });
-        }
-    }
-
-    function spawnSiegeTankBoss() {
-        arenaBossActive = true;
-        showCenterMessage("WARNING: SIEGE TANK", '#ff0000');
-        enemiesGroup.getChildren().forEach(e => { if(!e.enemyData.isBoss) triggerEnemyDeath(e); });
-
-        currentScene.time.delayedCall(2000, () => {
-            activeBoss = currentScene.physics.add.sprite(750, 374, 'boss_lvl2', 0); 
-            activeBoss.setOrigin(0.5, 1.0); activeBoss.setScale(2.2); activeBoss.setFlipX(true); 
-            activeBoss.body.setCollideWorldBounds(true); activeBoss.body.setImmovable(true); activeBoss.body.setAllowGravity(false); activeBoss.setDepth(15); 
-            activeBoss.enemyData = { isBoss: true, bossType: 2, hp: 1500, maxHp: 1500, armor: 600, maxArmor: 600, state: 'active', isStunned: false };
-            enemiesGroup.add(activeBoss);
-            bossAIEvent = currentScene.time.addEvent({ delay: 3200, callback: runSiegePattern, loop: true }); 
-        });
-    }
-
-    function runSiegePattern() {
-        if (!activeBoss || !activeBoss.active || playerHealth <= 0) return;
-        let attackType = Phaser.Math.Between(1, 2);
-
-        if (attackType === 1) {
-            actionText.setText('WARNING: ACID MORTARS!'); activeBoss.setTint(0x39ff14);
-            currentScene.time.delayedCall(200, () => { if (activeBoss.active) activeBoss.clearTint(); });
-
-            for (let i = 0; i < 3; i++) {
-                currentScene.time.delayedCall(i * 350, () => {
-                    if (!activeBoss.active) return;
-                    let mortar = currentScene.add.circle(activeBoss.x - 60, activeBoss.y - 60, 10, 0x39ff14);
-                    currentScene.physics.add.existing(mortar); enemyProjectiles.add(mortar); mortar.body.setAllowGravity(true);
-                    mortar.body.setVelocity(Phaser.Math.Between(-320, -520), Phaser.Math.Between(-550, -380)); mortar.dmg = 25;
-                    currentScene.time.delayedCall(4000, () => { if (mortar.active) mortar.destroy(); });
-                });
-            }
-        } else {
-            actionText.setText('WARNING: CHEMICAL SWEEP!'); activeBoss.setTint(0xff5500);
-            currentScene.time.delayedCall(200, () => { if (activeBoss.active) activeBoss.clearTint(); });
-
-            for (let j = 0; j < 5; j++) {
-                currentScene.time.delayedCall(j * 150, () => {
-                    if (!activeBoss.active) return;
-                    let bullet = currentScene.add.rectangle(activeBoss.x - 80, activeBoss.y - 20, 18, 6, 0x00ff66);
-                    currentScene.physics.add.existing(bullet); enemyProjectiles.add(bullet); bullet.body.setAllowGravity(false);
-                    bullet.body.setVelocityX(-650); bullet.dmg = 15;
-                    currentScene.time.delayedCall(2500, () => { if (bullet.active) bullet.destroy(); });
-                });
-            }
-        }
-    }
-
-    function playAnim(animSuffix) { player.anims.play(`${activeCharDef.spriteKey}_${animSuffix}`, true); }
-
-    function showCenterMessage(text, color) {
-        centerMsgText.setText(text); centerMsgText.setFill(color); centerMsgText.setAlpha(1);
-        currentScene.tweens.add({ targets: centerMsgText, alpha: 0, delay: 2000, duration: 1000 });
-    }
-
-    function spawnEnemyAt(x, y) {
-        let enemy = currentScene.physics.add.sprite(x, y, 'grunt'); enemy.setScale(2); enemy.body.setCollideWorldBounds(true);
-        let hitbox = currentScene.add.rectangle(-100, -100, 30, 30, 0xffffff).setAlpha(0); currentScene.physics.add.existing(hitbox); hitbox.body.setAllowGravity(false);
-        let barGraphics = currentScene.add.graphics().setDepth(10);
-        let hpScaling = 60 + (Math.floor(score / 100) * 10);
-        enemy.enemyData = { isBoss: false, hp: hpScaling, maxHp: hpScaling, armor: 20, maxArmor: 20, state: 'idle', canAttack: true, isStunned: false, hitbox: hitbox, bars: barGraphics };
-        enemiesGroup.add(enemy);
-    }
-
-    function applyCharacterLoadout() {
-        activeCharDef = playerRoster[currentRosterIndex]; 
-        player.clearTint(); player.setTexture(activeCharDef.spriteKey);
-        currentWeaponIndex = weaponKeys.indexOf(dbActiveMelee); activeWeapon = weaponArmory[dbActiveMelee] || weaponArmory['Knife'];
-        usingPrimaryGun = true; activeGun = gunArmory[dbActivePrimary] || gunArmory['Rifle'];
-        playerHealth = 100; currentOrdnanceAmmo = activeOrdnance.maxAmmo; isSpawning = false;
-        meleeText.setText('Melee: ' + activeWeapon.name); gunText.setText('Gun: ' + activeGun.name);
-        rosterText.setText(`TEAM: ${3 - currentRosterIndex} LIVES`); actionText.setText(`${activeCharDef.name} DROPS IN!`); updateUI();
-        
-        // Let the server know we swapped loadouts if connected
-        if(room && room.state === 'joined') {
-            room.track({ id: myPlayerId, x: player.x, y: player.y, spriteKey: activeCharDef.spriteKey });
-        }
-    }
-
-    function spawnNextCharacter() {
-        if (currentRosterIndex >= 3) return; 
-        isSpawning = true; isInvincible = true;
-        player.x = 400; player.y = -50; player.body.setVelocityY(800); 
-        applyCharacterLoadout();
-        player.setAlpha(0.5);
-        currentScene.time.delayedCall(1500, () => { isInvincible = false; player.setAlpha(1); actionText.setText('Ready'); });
-    }
-
-    function spawnDamageText(x, y, amount, isCritical = false, isPlayerHit = false) {
-        let fontSize = isCritical ? '26px' : '16px'; let color = isPlayerHit ? '#ff3333' : '#ffdd00'; 
-        let floatText = currentScene.add.text(x, y, Math.round(amount).toString(), { fontSize: fontSize, fill: color, fontStyle: 'bold', stroke: '#000000', strokeThickness: 4 }).setOrigin(0.5);
-        currentScene.tweens.add({ targets: floatText, x: floatText.x + Phaser.Math.Between(-25, 25), y: floatText.y - 60, alpha: 0, duration: 900, ease: 'Cubic.easeOut', onComplete: () => floatText.destroy() });
-    }
-
-    function drawWhipFX(isHeavy) {
-        let slashGraphic = currentScene.add.graphics(); slashGraphic.lineStyle(isHeavy ? 10 : 4, activeWeapon.color, 1); slashGraphic.beginPath();
-        let whipLength = (facingDirection === 0) ? activeWeapon.reach : -activeWeapon.reach; let startY = player.y - 5;
-        slashGraphic.moveTo(player.x, startY); slashGraphic.lineTo(player.x + whipLength * 0.4, startY - 15); slashGraphic.lineTo(player.x + whipLength * 0.8, startY + 10); slashGraphic.lineTo(player.x + whipLength, startY);
-        slashGraphic.strokePath();
-        let crack = currentScene.add.circle(player.x + whipLength, startY, isHeavy ? 25 : 12, 0xffffff, 0.9);
-        currentScene.tweens.add({ targets: crack, scale: 1.5, alpha: 0, duration: 150, onComplete: () => crack.destroy() });
-        currentScene.tweens.add({ targets: slashGraphic, alpha: 0, duration: 150, onComplete: () => slashGraphic.destroy() });
-    }
-
-    function executeHeavyAttack() {
-        isAttacking = true; inputBuffered = false; canCancel = false; 
-        if (attackRecoveryTimer) attackRecoveryTimer.remove(); if (attackActiveTimer) attackActiveTimer.remove();
-        actionText.setText(`WINDUP: ${activeWeapon.name}!`);
-        if (activeWeapon.name === 'Energy Whip') playAnim('whip_stand'); else playAnim('punch_right');
-
-        currentScene.time.delayedCall(activeWeapon.speed * 1.5, () => {
-            actionText.setText(`HEAVY STRIKE!`);
-            let currentReach = activeWeapon.reach * 1.5; meleeHitbox.width = currentReach; meleeHitbox.height = 40; meleeHitbox.setAlpha(0); 
-            let reachX = facingDirection === 0 ? (currentReach / 2 + 15) : -(currentReach / 2 + 15); 
-            meleeHitbox.setPosition(player.x + reachX, player.y); meleeHitbox.rotation = facingDirection;
-
-            if (activeWeapon.name === 'Energy Whip') { drawWhipFX(true); } 
-            else {
-                let slashGraphic = currentScene.add.graphics(); slashGraphic.lineStyle(10, activeWeapon.color, 1); slashGraphic.beginPath();
-                slashGraphic.arc(player.x, player.y, 50, Phaser.Math.DegToRad(facingDirection === 0 ? -90 : 270), Phaser.Math.DegToRad(90), false);
-                slashGraphic.strokePath(); currentScene.tweens.add({ targets: slashGraphic, alpha: 0, duration: 300, onComplete: () => slashGraphic.destroy() });
-            }
-
-            enemiesGroup.getChildren().forEach(enemy => {
-                if (Phaser.Geom.Intersects.RectangleToRectangle(meleeHitbox.getBounds(), enemy.getBounds()) && enemy.enemyData.state !== 'dead') {
-                    let heavyStun = activeWeapon.stun > 0 ? activeWeapon.stun * 2 : 0.5;
-                    dealDamageToEnemy(enemy, activeWeapon.damage * 2.5, activeWeapon.pierce, heavyStun);
-                    enemy.setTint(activeWeapon.color); currentScene.time.delayedCall(100, () => { if(enemy.active && !enemy.enemyData.isStunned) enemy.clearTint(); });
-                    if(enemy.active && !enemy.enemyData.isBoss) enemy.body.setVelocityX(facingDirection === 0 ? 300 : -300);
-                }
-            });
-            attackActiveTimer = currentScene.time.delayedCall(activeWeapon.speed, () => {
-                meleeHitbox.setPosition(-100, -100); 
-                attackRecoveryTimer = currentScene.time.delayedCall(activeWeapon.speed * 2.5, () => { isAttacking = false; playAnim('unarmed_idle'); actionText.setText('Ready'); });
-            });
-        });
-    }
-
-    function executeAttack(step) {
-        isAttacking = true; comboStep = step; inputBuffered = false; canCancel = false;
-        if (attackRecoveryTimer) attackRecoveryTimer.remove(); if (attackActiveTimer) attackActiveTimer.remove();
-        
-        if (activeWeapon.name === 'Energy Whip') playAnim('whip_stand');
-        else if (step === 1) playAnim('punch_right'); else playAnim('punch_left');
-
-        let currentReach = step === 3 ? activeWeapon.reach * 1.5 : activeWeapon.reach;
-        meleeHitbox.width = currentReach; meleeHitbox.height = step === 3 ? 40 : 20; meleeHitbox.setAlpha(0); 
-        let reachX = facingDirection === 0 ? (currentReach / 2 + 15) : -(currentReach / 2 + 15); 
-        meleeHitbox.setPosition(player.x + reachX, player.y); meleeHitbox.rotation = facingDirection;
-
-        currentScene.time.delayedCall(activeWeapon.speed * 0.5, () => {
-            if (activeWeapon.name === 'Energy Whip') { drawWhipFX(false); } 
-            else {
-                let slashGraphic = currentScene.add.graphics(); slashGraphic.lineStyle(6, activeWeapon.color, 1); slashGraphic.beginPath();
-                slashGraphic.arc(player.x, player.y, 30, Phaser.Math.DegToRad(facingDirection === 0 ? -45 : 225), Phaser.Math.DegToRad(facingDirection === 0 ? 45 : 135), false);
-                slashGraphic.strokePath(); currentScene.tweens.add({ targets: slashGraphic, alpha: 0, duration: 200, onComplete: () => slashGraphic.destroy() });
-            }
-
-            enemiesGroup.getChildren().forEach(enemy => {
-                if (Phaser.Geom.Intersects.RectangleToRectangle(meleeHitbox.getBounds(), enemy.getBounds()) && enemy.enemyData.state !== 'dead') {
-                    dealDamageToEnemy(enemy, activeWeapon.damage * (step === 3 ? 2 : 1), activeWeapon.pierce, activeWeapon.stun);
-                    enemy.setTint(activeWeapon.color); currentScene.time.delayedCall(100, () => { if(enemy.active && !enemy.enemyData.isStunned) enemy.clearTint(); });
-                    if(step === 3 && enemy.active && !enemy.enemyData.isBoss) enemy.body.setVelocityX(facingDirection === 0 ? 150 : -150);
-                }
-            });
-        });
-
-        attackActiveTimer = currentScene.time.delayedCall(activeWeapon.speed, () => {
-            meleeHitbox.setPosition(-100, -100); canCancel = true; 
-            if (inputBuffered && step < 3) triggerNextHit();
-            else { attackRecoveryTimer = currentScene.time.delayedCall(activeWeapon.speed * (step === 3 ? 2.5 : 1.5), () => { isAttacking = false; comboStep = 0; inputBuffered = false; canCancel = false; playAnim('unarmed_idle'); }); }
-        });
-    }
-    function triggerNextHit() { if (comboStep < 3) executeAttack(comboStep + 1); }
-
-    function executeDash() {
-        isDashing = true; canDash = false; isInvincible = true; actionText.setText('DODGE!');
-        player.setAlpha(0.5); player.setTint(0x00ffff); player.body.setVelocityX((facingDirection === 0) ? 700 : -700);
-        currentScene.time.delayedCall(250, () => { isDashing = false; isInvincible = false; player.setAlpha(1); player.clearTint(); actionText.setText('Ready'); });
-        currentScene.time.delayedCall(1200, () => { canDash = true; });
-    }
-
-    function playerTakeDamage(incomingDmg, attackXLocation) {
-        if (isInvincible || playerHealth <= 0) return; 
-        let finalDmg = incomingDmg;
-        if (isBlocking) {
-            let playerFacingRight = (facingDirection === 0), attackFromRight = (attackXLocation > player.x);
-            if ((playerFacingRight && attackFromRight) || (!playerFacingRight && !attackFromRight)) finalDmg *= 0.2; 
-        }
-        player.setTint(0xff0000); currentScene.time.delayedCall(150, () => { if (!isBlocking && !isAttacking && !isDashing) player.clearTint(); });
-        playerHealth -= finalDmg; spawnDamageText(player.x, player.y - 30, finalDmg, finalDmg >= 30, true);
-        
-        if (playerHealth <= 0) {
-            playerHealth = 0; 
-            currentRosterIndex++;
-            if (currentRosterIndex < playerRoster.length) {
-                spawnNextCharacter();
-            } else { 
-                player.setAlpha(0); actionText.setText('ARENA OVER'); rosterText.setText('TEAM: 0 LIVES'); 
-                if(spawnTimer) spawnTimer.remove(); 
-                showCenterMessage(`FINAL SCORE: ${score}`, '#ffaa00'); 
-                
-                sendMatchResults({
-                    playerId: currentUserId,
-                    kills: Math.floor(score / 15), 
-                    shotsFired: currentMatchShotsFired, 
-                    shotsHit: currentMatchShotsHit,     
-                    veteranTakedowns: (goliathDefeated ? 1 : 0) + (siegeTankDefeated ? 1 : 0),
-                    placedBottomHalf: true 
-                });
-
-                currentScene.time.delayedCall(4000, () => { window.location.href = 'debrief.html?status=lose'; }); 
-            }
-        } 
-    }
-
-    function tossGrenade() {
-        if (currentOrdnanceAmmo <= 0 || isAttacking || isBlocking || isDashing || isSpawning || currentScene.time.now < lastTossedTime + activeOrdnance.cooldown) return;
-        currentOrdnanceAmmo--; updateUI(); lastTossedTime = currentScene.time.now; actionText.setText("TOSS!");
-        let nade = currentScene.add.circle(player.x + (facingDirection === 0 ? 15 : -15), player.y - 10, 6, activeOrdnance.color);
-        currentScene.physics.add.existing(nade); nade.body.setBounce(0.2); nade.body.setDrag(350, 0); nade.body.setCollideWorldBounds(true); grenadesGroup.add(nade); 
-        let throwX = (facingDirection === 0) ? 280 : -280; nade.body.setVelocity(throwX, -260);
-        currentScene.time.delayedCall(activeOrdnance.fuse, () => { if (nade && nade.active) explodeGrenade(nade); });
-    }
-    
-    function explodeGrenade(nade) {
-        if (!nade || !nade.active) return;
-        let exX = nade.x, exY = nade.y; nade.destroy();
-        let blastVisual = currentScene.add.circle(exX, exY, activeOrdnance.radius, 0xff7700, 0.8).setDepth(20);
-        currentScene.tweens.add({ targets: blastVisual, scale: 1.2, alpha: 0, duration: 250, onComplete: () => blastVisual.destroy() });
-
-        enemiesGroup.getChildren().forEach(enemy => {
-            if (enemy.active && enemy.enemyData.state !== 'dead') {
-                let dist = Phaser.Math.Distance.Between(exX, exY, enemy.x, enemy.y);
-                if (dist <= activeOrdnance.radius) {
-                    dealDamageToEnemy(enemy, activeOrdnance.damage, 0.6, 0.4); 
-                    enemy.setTint(0xff7700); currentScene.time.delayedCall(150, () => { if(enemy.active && !enemy.enemyData.isStunned) enemy.clearTint(); });
-                }
-            }
-        });
-    }
-
-    function updateUI() {
-        grenadeText.setText(`Nades: ${currentOrdnanceAmmo} / ${activeOrdnance.maxAmmo}`);
-        if (currentOrdnanceAmmo === 0) grenadeText.setFill('#ff0000'); else grenadeText.setFill('#00ff00');
-    }
-
-    function shootGun(baseAngle) {
-        for (let i = 0; i < activeGun.count; i++) {
-            let currentAngle = baseAngle + (i - Math.floor(activeGun.count / 2)) * 0.15;
-            let bullet = currentScene.add.rectangle(player.x, player.y, 12, 4, activeGun.color);
-            currentScene.physics.add.existing(bullet); bullet.body.setAllowGravity(false); 
-            currentScene.physics.velocityFromRotation(currentAngle, activeGun.speed, bullet.body.velocity); bullet.rotation = currentAngle;
-            
-            currentMatchShotsFired++;
-
-            currentScene.physics.add.overlap(bullet, enemiesGroup, (b, enemy) => {
-                if (enemy.enemyData.state !== 'dead') {
-                    b.destroy(); 
-                    currentMatchShotsHit++; 
-                    dealDamageToEnemy(enemy, activeGun.damage, 0.20, 0); enemy.setTint(enemy.enemyData.isBoss ? 0xffffff : activeGun.color); 
-                    currentScene.time.delayedCall(50, () => { if(enemy.active && !enemy.enemyData.isStunned) enemy.clearTint(); });
-                }
-            });
-            currentScene.time.delayedCall(activeGun.lifespan, () => { if(bullet.active) bullet.destroy(); });
-        }
-    }
-
-    function triggerEnemyDeath(enemy) {
-        enemy.enemyData.state = 'dead'; enemy.body.enable = false; 
-        if (enemy.enemyData.bars) enemy.enemyData.bars.destroy(); if (enemy.enemyData.hitbox) enemy.enemyData.hitbox.destroy();
-        enemy.anims.play('grunt_die', true); currentScene.tweens.add({ targets: enemy, alpha: 0, delay: 1500, duration: 1000, onComplete: () => enemy.destroy() });
-    }
-
-    function triggerArenaBossDefeat(bossEnemy) {
-        if (bossAIEvent) bossAIEvent.remove();
-        bossEnemy.body.setVelocity(0, 0); bossEnemy.body.setAllowGravity(false); bossEnemy.body.enable = false;
-        currentScene.cameras.main.shake(1500, 0.02); currentScene.cameras.main.flash(300, 255, 255, 255);
-
-        for (let i = 0; i < 10; i++) {
-            currentScene.time.delayedCall(i * 150, () => {
-                if (!bossEnemy || !bossEnemy.active) return;
-                let exX = bossEnemy.x + Phaser.Math.Between(-50, 50); let exY = bossEnemy.y + Phaser.Math.Between(-50, 50);
-                let blast = currentScene.add.circle(exX, exY, Phaser.Math.Between(20, 50), 0xffaa00, 0.9).setDepth(25);
-                currentScene.tweens.add({ targets: blast, scale: 1.8, alpha: 0, duration: 350, onComplete: () => blast.destroy() });
-            });
-        }
-
-        currentScene.time.delayedCall(1800, () => {
-            currentScene.cameras.main.flash(500, 255, 255, 255);
-            let finalWave = currentScene.add.circle(bossEnemy.x, bossEnemy.y, 25, 0x00ffff, 0.9).setDepth(30);
-            currentScene.tweens.add({ targets: finalWave, scale: 14, alpha: 0, duration: 500, onComplete: () => finalWave.destroy() });
-            
-            bossEnemy.destroy(); activeBoss = null; arenaBossActive = false;
-            showCenterMessage("WAVE CLEARED!", '#00ff00');
-            currentScene.time.delayedCall(2000, () => { startSpawner(); });
-        });
-    }
-
-    function dealDamageToEnemy(enemy, dmg, piercePercent, stunDuration) {
-        if (!enemy.active || enemy.enemyData.state === 'dead') return;
-        let data = enemy.enemyData; let piercingDmg = dmg * piercePercent, standardDmg = dmg - piercingDmg;
-        if (data.armor > 0) { data.armor -= standardDmg; if (data.armor < 0) { data.hp += data.armor; data.armor = 0; } } else { data.hp -= standardDmg; }
-        data.hp -= piercingDmg; spawnDamageText(enemy.x + Phaser.Math.Between(-10, 10), enemy.y - 30, Math.round(dmg), dmg >= 40, false);
-        
-        if (data.isBoss && data.bossType === 2) {
-            enemy.setFrame(1); currentScene.time.delayedCall(70, () => { if (enemy.active) enemy.setFrame(0); });
-        }
-
-        if (stunDuration > 0 && !data.isBoss) {
-            data.isStunned = true; data.state = 'stunned'; enemy.setTint(0x00ffff);
-            currentScene.time.delayedCall(stunDuration * 1000, () => { if(enemy.active && data.state !== 'dead') { data.isStunned = false; data.state = 'idle'; enemy.clearTint(); } });
-        }
-
-        if (data.hp <= 0) { 
-            let currentCredits = currentScene.registry.get('credits');
-            if (data.isBoss) {
-                score += 5000; let newBalance = currentCredits + 500; 
-                currentScene.registry.set('credits', newBalance); localStorage.setItem('nt_credits', newBalance); scoreText.setText('SCORE: ' + score + ' | CREDITS: ' + newBalance);
-                if (data.bossType === 1) goliathDefeated = true; if (data.bossType === 2) siegeTankDefeated = true;
-                triggerArenaBossDefeat(enemy);
+            const badge = document.getElementById('economy-badge');
+            if (isFounderMode()) {
+                badge.textContent = 'FOUNDER KEY ACTIVE (TAP TITLE 5X FOR PUBLIC)';
+                badge.style.color = '#ffaa00';
+                badge.style.borderColor = '#ffaa00';
             } else {
-                score += 10; let newBalance = currentCredits + 15; 
-                currentScene.registry.set('credits', newBalance); localStorage.setItem('nt_credits', newBalance); scoreText.setText('SCORE: ' + score + ' | CREDITS: ' + newBalance);
-                triggerEnemyDeath(enemy); 
+                badge.textContent = 'PUBLIC AUDIT MODE (TAP TITLE 5X FOR FOUNDER)';
+                badge.style.color = '#00ffff';
+                badge.style.borderColor = '#00ffff';
             }
-        }
-    }
 
-    function drawFloatingBars() {
-        playerHealthBar.clear(); 
-        if (playerHealth > 0 && !isSpawning) { playerHealthBar.fillStyle(0x333333, 1).fillRect(player.x - 20, player.y - 40, 40, 5); playerHealthBar.fillStyle(0x00ff00, 1).fillRect(player.x - 20, player.y - 40, 40 * (playerHealth / 100), 5); }
-        enemiesGroup.getChildren().forEach(enemy => {
-            let data = enemy.enemyData; 
-            if (data.bars && data.state !== 'dead') {
-                let bars = data.bars; bars.clear();
-                bars.fillStyle(0x333333, 1).fillRect(enemy.x - 25, enemy.y - 45, 50, 6); bars.fillStyle(0x333333, 1).fillRect(enemy.x - 25, enemy.y - 36, 50, 6);
-                bars.fillStyle(0x00ff00, 1).fillRect(enemy.x - 25, enemy.y - 45, 50 * (data.hp / data.maxHp), 6); bars.fillStyle(0xcccccc, 1).fillRect(enemy.x - 25, enemy.y - 36, 50 * (data.armor / data.maxArmor), 6);
-            }
-        });
-    }
-
-    function update() {
-        drawFloatingBars(); let currentTime = currentScene.time.now;
-
-        if (score >= 1000 && !goliathDefeated && !arenaBossActive && !activeBoss) { spawnGoliathBoss(); } 
-        else if (score >= 2500 && goliathDefeated && !siegeTankDefeated && !arenaBossActive && !activeBoss) { spawnSiegeTankBoss(); }
-
-        if (!isDashing && !isAttacking && !isBlocking && !isSpawning && playerHealth > 0) {
-            player.rotation = 0; 
-            
-            if (joyStickLeft.left) { player.body.setVelocityX(-250); playAnim('run_normal'); }
-            else if (joyStickLeft.right) { player.body.setVelocityX(250); playAnim('run_normal'); }
-            else { player.body.setVelocityX(0); playAnim('unarmed_idle'); }
-            
-            if (player.body.touching.down || player.body.blocked.down) jumps = 0;
-
-            let shootAngle = facingDirection; let nearestEnemy = null; let minDist = 600;
-
-            if (isFiring) {
-                enemiesGroup.getChildren().forEach(enemy => {
-                    if (enemy.active && enemy.enemyData.state !== 'dead' && enemy.y <= 450) {
-                        let dist = Phaser.Math.Distance.Between(player.x, player.y, enemy.x, enemy.y);
-                        if (dist < minDist) { minDist = dist; nearestEnemy = enemy; }
+            [1, 2, 3].forEach(i => {
+                ['secondary', 'ult'].forEach(slot => {
+                    const sel = document.getElementById('p' + i + '-' + slot);
+                    if (!sel) return;
+                    Array.from(sel.options).forEach(opt => {
+                        const item = GEAR_CATALOG.find(g => g.key === opt.value);
+                        if (!item) return;
+                        const ok = isItemUnlocked(item.key);
+                        opt.disabled = !ok;
+                        opt.textContent = ok ? item.name : '[LOCKED - ' + item.cost.toLocaleString() + ' CR] ' + item.name;
+                    });
+                    if (sel.selectedOptions[0] && sel.selectedOptions[0].disabled) {
+                        const fallback = Array.from(sel.options).find(o => !o.disabled);
+                        if (fallback) sel.value = fallback.value;
                     }
                 });
+            });
 
-                if (nearestEnemy) {
-                    shootAngle = Phaser.Math.Angle.Between(player.x, player.y, nearestEnemy.x, nearestEnemy.y);
-                    facingDirection = (nearestEnemy.x < player.x) ? Math.PI : 0;
+            const vaultEl = document.getElementById('vault-items');
+            vaultEl.innerHTML = '';
+            GEAR_CATALOG.forEach(item => {
+                const ok = isItemUnlocked(item.key);
+                const row = document.createElement('div');
+                row.className = 'vault-row';
+
+                const info = document.createElement('div');
+                info.innerHTML = '<strong style="color:#fff;font-size:12px;">' + item.name + '</strong>' +
+                    '<div style="color:#88c0d0;font-size:10px;">' + item.kind + '</div>';
+
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'btn';
+                btn.textContent = ok ? 'UNLOCKED' : 'BUY (' + item.cost.toLocaleString() + ' CR)';
+                btn.style.background = ok ? '#003322' : '#2a1515';
+                btn.style.color = ok ? '#00ff88' : '#ff6666';
+                btn.style.border = ok ? '1px solid #00ff88' : '1px solid #ff4444';
+                if (ok) {
+                    btn.disabled = true;
                 } else {
-                    if (joyStickLeft.force > 0) {
-                        shootAngle = joyStickLeft.rotation;
-                        facingDirection = Math.abs(shootAngle) > Math.PI/2 ? Math.PI : 0;
-                    } 
+                    btn.addEventListener('click', () => purchaseVaultItem(item.key));
                 }
-                
-                if (currentTime > lastFiredTime + activeGun.fireRate) { shootGun(shootAngle); lastFiredTime = currentTime; }
-            } else {
-                if (joyStickLeft.left) facingDirection = Math.PI; else if (joyStickLeft.right) facingDirection = 0;
+
+                row.appendChild(info);
+                row.appendChild(btn);
+                vaultEl.appendChild(row);
+            });
+
+            saveSquadLoadout();
+        }
+
+        function cleanCallsign(raw) {
+            return (raw || '').trim().replace(/[^a-zA-Z0-9_\- ]/g, '').slice(0, 18);
+        }
+
+        function saveOperatorName(newName) {
+            localStorage.setItem('nt_username', newName);
+            document.getElementById('vx-active-callsign').textContent = newName.toUpperCase();
+            const inp = document.getElementById('vx-inline-name-input');
+            const btn = document.getElementById('vx-inline-name-save');
+            if (inp) inp.value = newName.toUpperCase();
+            if (btn) {
+                btn.textContent = 'SAVED!';
+                btn.style.background = '#00ff88';
+                setTimeout(() => { btn.textContent = 'SAVE'; btn.style.background = '#00ffff'; }, 1200);
             }
+            syncPlayerRowToSupabase({ username: newName });
+        }
 
-            player.setFlipX(facingDirection === Math.PI);
-        } else if (isAttacking || isBlocking) { player.body.setVelocityX(0); player.rotation = 0; }
-        
-        if (droneActive && drone && playerHealth > 0) {
-            let targetX = player.x + (facingDirection === 0 ? -30 : 30); let targetY = player.y - 40 + (Math.sin(currentTime / 200) * 8); 
-            drone.x = Phaser.Math.Linear(drone.x, targetX, 0.1); drone.y = Phaser.Math.Linear(drone.y, targetY, 0.1);
+        // Bind all UI controls cleanly after DOM is ready
+        const savedName = (localStorage.getItem('nt_username') || 'VANGUARD_OP').toUpperCase();
+        document.getElementById('vx-active-callsign').textContent = savedName;
+        document.getElementById('vx-inline-name-input').value = savedName;
 
-            if (currentTime > lastDroneFire + 300) {
-                let nearestEnemy = null; let minDist = 500;
-                enemiesGroup.getChildren().forEach(enemy => {
-                    if (enemy.active && enemy.enemyData.state !== 'dead' && enemy.y <= 450) {
-                        let dist = Phaser.Math.Distance.Between(drone.x, drone.y, enemy.x, enemy.y);
-                        if (dist < minDist) { minDist = dist; nearestEnemy = enemy; }
-                    }
-                });
+        document.getElementById('vx-inline-name-save').addEventListener('click', () => {
+            const cleaned = cleanCallsign(document.getElementById('vx-inline-name-input').value);
+            if (cleaned) saveOperatorName(cleaned);
+        });
 
-                if (nearestEnemy) {
-                    let angle = Phaser.Math.Angle.Between(drone.x, drone.y, nearestEnemy.x, nearestEnemy.y); drone.rotation = angle;
-                    let laser = currentScene.add.rectangle(drone.x, drone.y, 10, 3, 0x00ffff); currentScene.physics.add.existing(laser);
-                    laser.body.setAllowGravity(false); currentScene.physics.velocityFromRotation(angle, 900, laser.body.velocity); laser.rotation = angle;
-                    currentScene.physics.add.overlap(laser, enemiesGroup, (l, enemy) => {
-                        if (enemy.enemyData.state !== 'dead') {
-                            l.destroy(); dealDamageToEnemy(enemy, 15, 0.8, 0); 
-                            if(!enemy.enemyData.isBoss) {
-                                enemy.setTint(0x00ffff); currentScene.time.delayedCall(50, () => { if(enemy.active && !enemy.enemyData.isStunned) enemy.clearTint(); });
-                            }
-                        }
-                    });
-                    currentScene.time.delayedCall(1000, () => { if(laser.active) laser.destroy(); }); lastDroneFire = currentTime;
-                } else { drone.rotation = facingDirection; }
-            }
-        } else if (droneActive && playerHealth <= 0) { droneActive = false; if(drone) drone.destroy(); }
-        
-        enemiesGroup.getChildren().forEach(enemy => {
-            let data = enemy.enemyData; if (data.isBoss) return; 
-            if (enemy.y > 450) { if (enemy.active) enemy.destroy(); return; } if (data.state === 'dead') return; 
-
-            let distToPlayer = Phaser.Math.Distance.Between(enemy.x, enemy.y, player.x, player.y); let yDistance = Math.abs(player.y - enemy.y);
-
-            if (distToPlayer > 400 || yDistance > 40) {
-                if (data.state !== 'attack' && data.state !== 'shoot') { 
-                    data.state = 'idle'; enemy.body.setVelocityX(0); if(enemy.active && data.state !== 'dead') enemy.anims.play('grunt_unarmed_idle', true); 
+        document.querySelectorAll('.pod-sel').forEach(sel => {
+            sel.addEventListener('change', () => {
+                const item = GEAR_CATALOG.find(g => g.key === sel.value);
+                if (item && !isItemUnlocked(item.key)) {
+                    const fallback = Array.from(sel.options).find(o => !GEAR_CATALOG.some(g => g.key === o.value && !isItemUnlocked(g.value)));
+                    if (fallback) sel.value = fallback.value;
+                    alert(item.name + ' is LOCKED! Earn ' + item.cost.toLocaleString() + ' CR in combat to unlock it.');
                 }
-            }
-            else if (!data.isStunned && playerHealth > 0 && !isSpawning) {
-                if (distToPlayer < 75 && data.canAttack) {
-                    data.state = 'attack'; data.canAttack = false; enemy.body.setVelocityX(0); enemy.clearTint();
-                    enemy.anims.play('grunt_punch_right', true);
+                saveSquadLoadout();
+            });
+        });
 
-                    currentScene.time.delayedCall(400, () => {
-                        if (data.isStunned || !enemy.active || playerHealth <= 0 || data.state === 'dead') return; 
-                        data.hitbox.setPosition(enemy.x + (enemy.x < player.x ? 25 : -25), enemy.y); data.hitbox.setAlpha(1);
-                        if (Phaser.Geom.Intersects.RectangleToRectangle(data.hitbox.getBounds(), player.getBounds())) { playerTakeDamage(25, enemy.x); }
-                        currentScene.time.delayedCall(150, () => { data.hitbox.setAlpha(0); data.hitbox.setPosition(-100, -100); if (data.state !== 'dead') data.state = 'idle'; });
-                    });
-                    currentScene.time.delayedCall(2000, () => { data.canAttack = true; });
-                    
-                } else if (distToPlayer >= 100 && distToPlayer <= 350 && data.canAttack && data.state !== 'attack') {
-                    data.state = 'shoot'; data.canAttack = false; enemy.body.setVelocityX(0); enemy.clearTint();
-                    
-                    let dir = (player.x > enemy.x) ? 1 : -1; enemy.setFlipX(dir === -1); enemy.anims.play('grunt_punch_left', true);
+        document.querySelectorAll('.btn-mode').forEach(btn => {
+            btn.addEventListener('click', () => {
+                saveSquadLoadout();
+                const target = btn.getAttribute('data-target');
+                if (target) window.location.href = target;
+            });
+        });
 
-                    currentScene.time.delayedCall(300, () => {
-                        if (data.isStunned || !enemy.active || playerHealth <= 0 || data.state === 'dead') return; 
-                        let enemyBullet = currentScene.add.rectangle(enemy.x + (dir * 25), enemy.y, 10, 4, 0xffaa00); currentScene.physics.add.existing(enemyBullet);
-                        enemyProjectiles.add(enemyBullet); enemyBullet.body.setAllowGravity(false); enemyBullet.body.setVelocityX(dir * 500); enemyBullet.dmg = 10;
-                        currentScene.time.delayedCall(1500, () => { if(enemyBullet.active) enemyBullet.destroy(); });
-                        if (data.state !== 'dead') data.state = 'idle';
-                    });
-                    currentScene.time.delayedCall(1500, () => { data.canAttack = true; });
-                    
-                } else if (distToPlayer > 75 && data.state !== 'attack' && data.state !== 'shoot') {
-                    data.state = 'chase'; let dir = (player.x > enemy.x) ? 1 : -1; enemy.body.setVelocityX(100 * dir); 
-                    enemy.setFlipX(dir === -1); enemy.anims.play('grunt_run_normal', true);
-                    if (enemy.body.blocked.left || enemy.body.blocked.right) { if(enemy.body.touching.down) enemy.body.setVelocityY(-400); }
-                } else if (data.state !== 'attack' && data.state !== 'shoot') { 
-                    data.state = 'idle'; enemy.body.setVelocityX(0); enemy.anims.play('grunt_unarmed_idle', true);
+        let taps = 0, tapTimer = null;
+        document.getElementById('terminal-title').addEventListener('click', () => {
+            taps++;
+            clearTimeout(tapTimer);
+            tapTimer = setTimeout(() => { taps = 0; }, 1800);
+            if (taps >= 5) {
+                taps = 0;
+                if (isFounderMode()) {
+                    localStorage.setItem('nt_economy_mode', 'public');
+                    localStorage.setItem('nt_credits', '100');
+                    localStorage.setItem('nt_unlocked_items', '[]');
+                    alert('PUBLIC AUDIT MODE: Reset to 100 CR with APEX & ULT gear locked.');
+                } else {
+                    localStorage.setItem('nt_economy_mode', 'founder');
+                    localStorage.setItem('nt_credits', '99999');
+                    alert('FOUNDER KEY ACTIVATED: 99,999 CR + All APEX & ULT gear unlocked!');
                 }
-            } else { 
-                if (data.state !== 'attack' && data.state !== 'shoot') { 
-                    enemy.body.setVelocityX(0); if(enemy.active && data.state !== 'dead') enemy.anims.play('grunt_unarmed_idle', true); 
-                } 
+                refreshArmoryUI();
             }
         });
 
-        if (!specialReady) {
-            specialCharge += 0.2; specialGraphics.clear(); specialGraphics.lineStyle(6, 0x00ffff, 1); specialGraphics.beginPath();
-            specialGraphics.arc(750, 210, 36, Phaser.Math.DegToRad(-90), Phaser.Math.DegToRad(-90 + (360 * (specialCharge/specialMax))), false); specialGraphics.strokePath();
-            if (specialCharge >= specialMax) { specialReady = true; specialButton.setFillStyle(0x00ffff); }
-        }
-
-        // --- SUPABASE NETWORK THROTTLE LOGIC ---
-        if (currentTime > lastNetworkUpdate + networkTickRate) {
-            broadcastPlayerState();
-            lastNetworkUpdate = currentTime;
-        }
-    }
-
-    // --- NEW NETWORK LOGIC HANDLERS ---
-    function broadcastPlayerState() {
-        if (!room || playerHealth <= 0 || isSpawning) return;
-        
-        let currentAnim = (player.anims && player.anims.currentAnim) ? player.anims.currentAnim.key : 'unarmed_idle';
-        
-        room.send({
-            type: 'broadcast',
-            event: 'player_action',
-            payload: {
-                id: myPlayerId,
-                x: player.x,
-                y: player.y,
-                anim: currentAnim,
-                flipX: player.flipX
-            }
-        });
-    }
-
-    function syncOpponents(presenceState) {
-        const activeIds = new Set();
-        
-        for (const key in presenceState) {
-            const playerInfo = presenceState[key][0];
-            
-            // Skip spawning ourselves
-            if (playerInfo.id === myPlayerId) continue;
-            activeIds.add(playerInfo.id);
-            
-            // Spawn new opponent if they just connected
-            if (!opponents[playerInfo.id]) {
-                let spriteKey = playerInfo.spriteKey || 'vanguard';
-                let opp = currentScene.physics.add.sprite(playerInfo.x, playerInfo.y, spriteKey);
-                opp.setScale(2);
-                opp.setCollideWorldBounds(true);
-                currentScene.physics.add.collider(opp, platforms);
-                
-                // Add a small player name tag hovering above them
-                let nameTag = currentScene.add.text(0, 0, 'Opponent', { fontSize: '12px', fill: '#00ffff' }).setOrigin(0.5);
-                opp.nameTag = nameTag;
-                
-                opponents[playerInfo.id] = opp;
-            }
-        }
-
-        // Cleanup opponents who left the room
-        for (const oppId in opponents) {
-            if (!activeIds.has(oppId)) {
-                if (opponents[oppId].nameTag) opponents[oppId].nameTag.destroy();
-                opponents[oppId].destroy();
-                delete opponents[oppId];
-            }
-        }
-    }
-
-    function updateOpponentState(data) {
-        const opp = opponents[data.id];
-        if (opp) {
-            opp.x = data.x;
-            opp.y = data.y;
-            opp.setFlipX(data.flipX);
-            
-            if (data.anim && opp.anims) {
-                opp.anims.play(data.anim, true);
-            }
-            
-            if (opp.nameTag) {
-                opp.nameTag.x = opp.x;
-                opp.nameTag.y = opp.y - 40;
-            }
-        }
-    }
-
-    // --- SUPABASE DATA TRANSMISSION FUNCTION ---
-    async function sendMatchResults(matchData) {
-        const { data, error } = await supabase.rpc('process_match_results', {
-            p_player_id: matchData.playerId,
-            p_kills: matchData.kills,
-            p_shots_fired: matchData.shotsFired,
-            p_shots_hit: matchData.shotsHit,
-            p_veteran_takedowns: matchData.veteranTakedowns,
-            p_placed_bottom_half: matchData.placedBottomHalf
-        });
-
-        if (error) {
-            console.error('Match stats processing failed:', error.message);
-            return;
-        }
-        console.log('Match Processed Successfully:', data);
-    }
-
-    // --- GLOBAL HTML PAUSE CONTROLLER ---
-    let isGamePaused = false;
-    document.getElementById('pauseBtn').addEventListener('click', () => {
-        if (!isGamePaused) {
-            game.scene.scenes[0].scene.pause(); isGamePaused = true;
-            document.getElementById('pauseBtn').innerText = 'RESUME'; document.getElementById('pauseBtn').style.background = '#00aaff'; document.getElementById('pauseBtn').style.color = '#000';
-        } else {
-            game.scene.scenes[0].scene.resume(); isGamePaused = false;
-            document.getElementById('pauseBtn').innerText = 'PAUSE'; document.getElementById('pauseBtn').style.background = '#333'; document.getElementById('pauseBtn').style.color = '#fff';
-        }
-    });
-</script>
-
+        refreshArmoryUI();
+    </script>
 </body>
 </html>
