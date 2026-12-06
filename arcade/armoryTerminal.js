@@ -97,7 +97,7 @@ class ArmoryTerminal extends Phaser.Scene {
 
         // Proving Grounds (PvP) with Matchmaking Integration
         const pvpBtn = this.createInteractiveButton(this.cameras.main.centerX, 480, '[ PROVING GROUNDS ]', 'Enter the 10-Player PvP Matchmaking Queue', '#ffffff');
-        pvpBtn.btn.on('pointerdown', () => this.joinMatchmakingQueue());
+        pvpBtn.btn.on('pointerdown', () => (window.location.href = 'battleroyale.html'));
         this.menuGroup.addMultiple([pvpBtn.btn, pvpBtn.descText]);
     }
 

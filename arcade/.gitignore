@@ -1,0 +1,10 @@
+﻿node_modules/
+**/node_modules/
+**/build/
+**/.gradle/
+extracted_game/
+vanguard.zip
+*.jks
+*.keystore
+KEYSTORE_CREDENTIALS.txt
+.env

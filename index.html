@@ -27,6 +27,8 @@
         /* Specific Button Themes */
         .box-office { border-color: #e2e8f0; }
         .box-office:hover { border-color: #4a5568; background: #edf2f7; }
+        .box-quote { border-color: #3182ce; background: #ebf8ff; }
+        .box-quote:hover { border-color: #2b6cb0; background: #bee3f8; }
         .box-invoice { border-color: #48bb78; background: #f0fff4; }
         .box-invoice:hover { border-color: #2f855a; background: #c6f6d5; }
         .box-clipboard { border-color: #fc8181; background: #fff5f5; }
@@ -48,7 +50,6 @@
         .record-btn.recording { background: #e53e3e; animation: pulse 1.5s infinite; }
         @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.7; } 100% { opacity: 1; } }
         
-        /* New Polished Output Styles */
         .ai-formatted-output { background: #1a202c; padding: 15px; border-radius: 8px; border: 1px solid #4a5568; color: #e2e8f0; text-align: left; font-size: 14px; margin-top: 15px; line-height: 1.5; }
         .ai-formatted-output h3 { color: #68d391; font-size: 15px; margin-top: 0; border-bottom: 1px solid #4a5568; padding-bottom: 8px; margin-bottom: 10px; text-transform: uppercase; letter-spacing: 1px; }
         .ai-formatted-output strong { color: #a0aec0; }
@@ -63,13 +64,14 @@
 
 <div class="card">
     <div class="logo-container">
-        <h1 style="color: #006fba; margin: 0; font-size: 24px;">NEEDFUL THINGZ</h1>
+        <img src="nt-logo.png" alt="Needful Thingz Enterprise Field-Ops" class="logo-img">
     </div>
 
     <!-- 1. ENTERPRISE MANAGEMENT (TOP) -->
     <div class="admin-divider">Field & Enterprise Management</div>
     <div class="admin-grid">
         <a href="office-portal.html" class="admin-box box-office"><span class="trade-icon">🏢</span><span class="trade-name">Office Portal</span></a>
+        <a href="quote-walkthrough.html" class="admin-box box-quote"><span class="trade-icon">📝</span><span class="trade-name">Quote Notes</span><span style="display:block; font-size:9px; color:#2b6cb0; margin-top:4px;">(AI Voice & Camera)</span></a>
         <a href="tech-invoice.html" class="admin-box box-invoice"><span class="trade-icon">💵</span><span class="trade-name">Field Invoice</span><span style="display:block; font-size:9px; color:#2f855a; margin-top:4px;">(Billing & AI Voice)</span></a>
         <a href="kill-clipboard.html" class="admin-box box-clipboard"><span class="trade-icon">📎</span><span class="trade-name" style="font-size: 11px;">Kill The Clipboard</span><span style="display:block; font-size:9px; color:#c53030; margin-top:4px;">(W-9 / Insurance)</span></a>
         <a href="kill-clipboard.html" class="admin-box box-licenses"><span class="trade-icon">📜</span><span class="trade-name">Master Licenses</span><span style="display:block; font-size:9px; color:#553c9a; margin-top:4px;">(State & Local Certs)</span></a>
@@ -85,7 +87,6 @@
         <button id="recordBtn" class="record-btn">🎤 Start Recording</button>
         <div id="status" class="ai-status">System Ready.</div>
         
-        <!-- POLISHED TEXT OUTPUT (HIDDEN INITIALLY) -->
         <div id="formattedOutput" class="ai-formatted-output hidden">
             <h3>✅ Invoice Generated</h3>
             <p><strong>Property/Unit:</strong> <span id="out-unit"></span></p>
@@ -147,10 +148,8 @@
     </ul>
 </div>
 
-<!-- SCRIPTS -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
-    // --- 1. AI RECORDING LOGIC ---
     let mediaRecorder;
     let audioChunks = [];
     const recordBtn = document.getElementById('recordBtn');
@@ -158,7 +157,6 @@
     const formattedOutput = document.getElementById('formattedOutput');
     const resetBtn = document.getElementById('resetBtn');
 
-    // UI Reset Function
     resetBtn.addEventListener('click', () => {
         formattedOutput.classList.add('hidden');
         resetBtn.classList.add('hidden');
@@ -181,12 +179,9 @@
         mediaRecorder = new MediaRecorder(stream);
         audioChunks = [];
 
-        mediaRecorder.ondataavailable = event => {
-          audioChunks.push(event.data);
-        };
+        mediaRecorder.ondataavailable = event => { audioChunks.push(event.data); };
 
         mediaRecorder.onstop = async () => {
-          // Detect phone's native audio format to prevent API crashes
           const mimeType = mediaRecorder.mimeType || 'audio/webm';
           let ext = 'webm';
           if (mimeType.includes('mp4')) ext = 'mp4';
@@ -206,7 +201,6 @@
             const result = await response.json();
             
             if(result.invoice) {
-                // Map the JSON to the polished HTML text
                 document.getElementById('out-unit').innerText = result.invoice.property_unit || 'N/A';
                 document.getElementById('out-summary').innerText = result.invoice.work_summary || 'N/A';
                 document.getElementById('out-parts').innerText = (result.invoice.parts_used || []).join(', ');
@@ -215,10 +209,8 @@
                 let cost = result.invoice.total_estimated_cost || 0;
                 document.getElementById('out-cost').innerText = cost.toFixed(2);
                 
-                // Show the formatted output and the Reset button
                 formattedOutput.classList.remove('hidden');
                 resetBtn.classList.remove('hidden');
-                
                 statusDiv.textContent = 'Data mapped successfully.';
                 statusDiv.style.color = '#68d391';
             } else {
@@ -226,10 +218,8 @@
                 statusDiv.style.color = '#fc8181';
             }
             
-            // Reset the record button visually
             recordBtn.textContent = '🎤 Start Recording';
             recordBtn.style.background = '#3182ce';
-            
           } catch (err) {
             console.error(err);
             statusDiv.textContent = 'Transmission Error.';
@@ -239,7 +229,6 @@
           }
         };
 
-        // Start Recording UI changes
         formattedOutput.classList.add('hidden');
         resetBtn.classList.add('hidden');
         mediaRecorder.start();
@@ -254,7 +243,6 @@
       }
     });
 
-    // --- 2. SECURITY LOGIC ---
     const SUPABASE_URL = 'https://zndgwxlnwftschvwwvob.supabase.co'; 
     const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpuZGd3eGxud2Z0c2Nodnd3dm9iIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODY4MTg1MzksImV4cCI6MjEwMjM5NDUzOX0.jqXapcoBUOyG0TbE8AX0hKQQu6Pl_b-j2Qb-yrf8t6Q';
 
@@ -262,16 +250,12 @@
         try {
             const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
             const { data, error } = await supabaseClient.auth.getSession();
-            
-            if (error || !data.session) {
-                window.location.href = 'login.html'; 
-            }
+            if (error || !data.session) { window.location.href = 'login.html'; }
         } catch (err) {
             console.error("CRITICAL ERROR IN SECURITY SYSTEM:", err);
             window.location.href = 'login.html'; 
         }
     }
-    
     enforceSecurity(); 
 </script>
 </body>

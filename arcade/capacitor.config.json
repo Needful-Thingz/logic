@@ -1,5 +1,6 @@
 {
   "appId": "com.needfulthingz.vanguardx",
   "appName": "Vanguard X",
-  "webDir": "www"
+  "webDir": "www",
+  "bundledWebRuntime": false
 }
