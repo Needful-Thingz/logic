@@ -13,12 +13,15 @@
         .back-btn { background: rgba(255,255,255,0.2); color: white; text-decoration: none; padding: 6px 12px; border-radius: 6px; font-size: 12px; font-weight: bold; }
         .panel { padding: 20px; }
         .section-title { font-size: 13px; color: #4a5568; text-transform: uppercase; font-weight: bold; margin: 0 0 15px 0; border-bottom: 2px solid #edf2f7; padding-bottom: 8px; }
-        .action-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 18px; }
+        .action-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
         .ai-btn { background: #805ad5; color: white; border: none; padding: 14px 10px; border-radius: 8px; font-size: 14px; font-weight: bold; cursor: pointer; box-shadow: 0 4px 6px rgba(128, 90, 213, 0.25); }
         .ai-btn.recording { background: #e53e3e; animation: pulse 1.5s infinite; }
         .cam-btn { background: #2d3748; color: white; border: none; padding: 14px 10px; border-radius: 8px; font-size: 14px; font-weight: bold; cursor: pointer; text-align: center; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 6px rgba(45, 55, 72, 0.25); }
         @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.7; } 100% { opacity: 1; } }
-        #aiStatus { font-size: 12px; text-align: center; color: #553c9a; font-weight: bold; background: #faf5ff; border: 1px solid #d6bcfa; padding: 8px; border-radius: 6px; margin-bottom: 18px; }
+        #aiStatus { font-size: 12px; text-align: center; color: #553c9a; font-weight: bold; background: #faf5ff; border: 1px solid #d6bcfa; padding: 8px; border-radius: 6px; margin-bottom: 12px; word-break: break-word; }
+        .live-box { display: none; background: #f7fafc; border: 2px solid #90cdf4; border-radius: 8px; padding: 12px; margin-bottom: 16px; }
+        .live-label { font-size: 10px; font-weight: bold; color: #2b6cb0; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 5px; }
+        #liveTranscriptText { font-size: 15px; color: #1a202c; line-height: 1.45; min-height: 24px; white-space: pre-wrap; }
         .photo-preview-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 15px; }
         .photo-thumb { position: relative; border-radius: 8px; overflow: hidden; border: 2px solid #cbd5e0; aspect-ratio: 1 / 1; }
         .photo-thumb img { width: 100%; height: 100%; object-fit: cover; }
@@ -64,7 +67,11 @@
             <label class="cam-btn" for="cameraInput">&#128247; Snap Site Photos</label>
             <input type="file" id="cameraInput" accept="image/*" capture="environment" multiple style="display:none;">
         </div>
-        <div id="aiStatus">Tap mic to dictate what the customer wants done &amp; where</div>
+        <div id="aiStatus">Tap mic to dictate—your words appear live below as you speak</div>
+        <div id="liveTranscriptWrap" class="live-box">
+            <div class="live-label">Live Spoken Notes (Real-Time)</div>
+            <div id="liveTranscriptText">Listening...</div>
+        </div>
         <div id="photoPreviewGrid" class="photo-preview-grid"></div>
         <div class="form-group">
             <label>Requested Scope (What They Want Done)</label>
@@ -141,26 +148,145 @@
         return uploadedUrls;
     }
 
-    let mediaRecorder;
+    let mediaRecorder = null;
     let audioChunks = [];
+    let recognition = null;
+    let isRecording = false;
+    let finalTranscript = '';
+
     const recordBtn = document.getElementById('recordBtn');
     const aiStatus = document.getElementById('aiStatus');
+    const liveTranscriptWrap = document.getElementById('liveTranscriptWrap');
+    const liveTranscriptText = document.getElementById('liveTranscriptText');
+
+    async function sendToQuoteAI(audioBlob, ext) {
+        const formData = new FormData();
+        if (audioBlob && audioBlob.size > 0) {
+            formData.append('file', audioBlob, `quote.${ext}`);
+        }
+        formData.append('mode', 'quote');
+        formData.append('transcript', finalTranscript.trim());
+
+        try {
+            const response = await fetch('https://zndgwxlnwftschvwwvob.supabase.co/functions/v1/voice-to-invoice', {
+                method: 'POST',
+                body: formData
+            });
+            const result = await response.json();
+
+            if (result.transcript) {
+                liveTranscriptText.innerText = result.transcript;
+            }
+
+            if (result.quote) {
+                document.getElementById('requested_scope').value = result.quote.requested_scope || finalTranscript.trim();
+                document.getElementById('work_locations').value = result.quote.work_locations || '';
+                document.getElementById('materials_to_price').value = (result.quote.materials_to_price || []).join(', ');
+                document.getElementById('site_conditions').value = result.quote.site_conditions || '';
+                if (result.quote.estimated_labor_hours) {
+                    document.getElementById('est_hours').value = result.quote.estimated_labor_hours;
+                }
+                recordBtn.innerHTML = '&#9989; Notes Mapped';
+                recordBtn.style.background = '#38a169';
+                aiStatus.innerText = 'Walk-through notes organized! Review and hit Save.';
+            } else if (result.invoice) {
+                document.getElementById('requested_scope').value = result.invoice.work_summary || finalTranscript.trim();
+                document.getElementById('work_locations').value = result.invoice.property_unit || '';
+                document.getElementById('materials_to_price').value = (result.invoice.parts_used || []).join(', ');
+                if (result.invoice.labor_hours) {
+                    document.getElementById('est_hours').value = result.invoice.labor_hours;
+                }
+                recordBtn.innerHTML = '&#9989; Notes Mapped';
+                recordBtn.style.background = '#38a169';
+                aiStatus.innerText = 'Notes mapped! Review and hit Save.';
+            } else {
+                if (finalTranscript.trim() && !document.getElementById('requested_scope').value.trim()) {
+                    document.getElementById('requested_scope').value = finalTranscript.trim();
+                }
+                const serverMsg = result.details?.error?.message || result.error || result.message || 'Check mic and try again.';
+                aiStatus.innerText = 'AI Note: ' + serverMsg;
+                recordBtn.innerHTML = '&#127897;&#65039; Speak Quote Notes';
+                recordBtn.style.background = '#805ad5';
+            }
+        } catch (err) {
+            if (finalTranscript.trim() && !document.getElementById('requested_scope').value.trim()) {
+                document.getElementById('requested_scope').value = finalTranscript.trim();
+            }
+            aiStatus.innerText = 'Transmission Error: ' + err.message;
+            recordBtn.innerHTML = '&#127897;&#65039; Speak Quote Notes';
+            recordBtn.style.background = '#805ad5';
+        }
+    }
 
     recordBtn.addEventListener('click', async () => {
-        if (mediaRecorder && mediaRecorder.state === 'recording') {
-            mediaRecorder.stop();
-            recordBtn.innerHTML = '&#9881;&#65039; Processing...';
+        if (isRecording) {
+            isRecording = false;
+            recordBtn.innerHTML = '&#9881;&#65039; Organizing...';
             recordBtn.style.background = '#d69e2e';
             recordBtn.classList.remove('recording');
-            aiStatus.innerText = 'Organizing walk-through notes with AI...';
+            aiStatus.innerText = 'Organizing your spoken notes into fields...';
+
+            if (recognition) {
+                try { recognition.stop(); } catch (e) {}
+            }
+
+            if (mediaRecorder && mediaRecorder.state === 'recording') {
+                mediaRecorder.stop();
+            } else {
+                await sendToQuoteAI(null, 'webm');
+            }
             return;
         }
+
+        finalTranscript = '';
+        liveTranscriptWrap.style.display = 'block';
+        liveTranscriptText.innerText = 'Listening... start speaking now';
+
+        // 1. Start Real-Time On-Screen Speech-to-Text
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (SpeechRecognition) {
+            recognition = new SpeechRecognition();
+            recognition.continuous = true;
+            recognition.interimResults = true;
+            recognition.lang = 'en-US';
+
+            recognition.onresult = (event) => {
+                let interim = '';
+                for (let i = event.resultIndex; i < event.results.length; i++) {
+                    const piece = event.results[i][0].transcript;
+                    if (event.results[i].isFinal) {
+                        finalTranscript += piece + ' ';
+                    } else {
+                        interim += piece;
+                    }
+                }
+                const combined = (finalTranscript + interim).trim();
+                if (combined) {
+                    liveTranscriptText.innerText = combined;
+                }
+            };
+
+            recognition.onend = () => {
+                if (isRecording) {
+                    try { recognition.start(); } catch (e) {}
+                }
+            };
+
+            try { recognition.start(); } catch (e) {}
+        } else {
+            liveTranscriptText.innerText = 'Recording audio... (Live preview unavailable on this browser, will transcribe on Stop)';
+        }
+
+        // 2. Also capture audio stream for Whisper backup
         try {
             const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
             mediaRecorder = new MediaRecorder(stream);
             audioChunks = [];
-            mediaRecorder.ondataavailable = event => audioChunks.push(event.data);
+            mediaRecorder.ondataavailable = event => {
+                if (event.data && event.data.size > 0) audioChunks.push(event.data);
+            };
             mediaRecorder.onstop = async () => {
+                stream.getTracks().forEach(track => track.stop());
                 const mimeType = mediaRecorder.mimeType || 'audio/webm';
                 let ext = 'webm';
                 if (mimeType.includes('mp4')) ext = 'mp4';
@@ -168,41 +294,23 @@
                 else if (mimeType.includes('ogg')) ext = 'ogg';
 
                 const audioBlob = new Blob(audioChunks, { type: mimeType });
-                const formData = new FormData();
-                formData.append('file', audioBlob, `quote.${ext}`);
-                formData.append('mode', 'quote');
-
-                try {
-                    const response = await fetch('https://zndgwxlnwftschvwwvob.supabase.co/functions/v1/voice-to-invoice', { method: 'POST', body: formData });
-                    const result = await response.json();
-                    if (result.quote) {
-                        document.getElementById('requested_scope').value = result.quote.requested_scope || '';
-                        document.getElementById('work_locations').value = result.quote.work_locations || '';
-                        document.getElementById('materials_to_price').value = (result.quote.materials_to_price || []).join(', ');
-                        document.getElementById('site_conditions').value = result.quote.site_conditions || '';
-                        if (result.quote.estimated_labor_hours) { document.getElementById('est_hours').value = result.quote.estimated_labor_hours; }
-                        recordBtn.innerHTML = '&#9989; Notes Mapped';
-                        recordBtn.style.background = '#38a169';
-                        aiStatus.innerText = 'Walk-through notes organized! Review and hit Save.';
-                    } else {
-                        aiStatus.innerText = 'Could not parse notes. Try speaking again.';
-                        recordBtn.innerHTML = '&#127897;&#65039; Speak Quote Notes';
-                        recordBtn.style.background = '#805ad5';
-                    }
-                } catch (err) {
-                    aiStatus.innerText = 'Transmission Error: ' + err.message;
-                    recordBtn.innerHTML = '&#127897;&#65039; Speak Quote Notes';
-                    recordBtn.style.background = '#805ad5';
-                }
+                await sendToQuoteAI(audioBlob, ext);
             };
             mediaRecorder.start();
-            recordBtn.innerHTML = '&#128721; Stop &amp; Map';
-            recordBtn.style.background = '#e53e3e';
-            recordBtn.classList.add('recording');
-            aiStatus.innerText = 'Listening... Describe scope, locations and materials!';
         } catch (err) {
-            alert('Microphone access denied. Please allow microphone permissions.');
+            mediaRecorder = null;
+            if (!SpeechRecognition) {
+                liveTranscriptWrap.style.display = 'none';
+                alert('Microphone access denied. Please allow microphone permissions.');
+                return;
+            }
         }
+
+        isRecording = true;
+        recordBtn.innerHTML = '&#128721; Stop &amp; Map';
+        recordBtn.style.background = '#e53e3e';
+        recordBtn.classList.add('recording');
+        aiStatus.innerText = 'Listening... watch your words appear live below!';
     });
 
     async function saveWalkthrough() {
