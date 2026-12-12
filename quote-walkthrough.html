@@ -26,9 +26,14 @@
         .photo-thumb { position: relative; border-radius: 8px; overflow: hidden; border: 2px solid #cbd5e0; aspect-ratio: 1 / 1; }
         .photo-thumb img { width: 100%; height: 100%; object-fit: cover; }
         .remove-photo { position: absolute; top: 4px; right: 4px; background: rgba(229, 62, 62, 0.9); color: white; border: none; border-radius: 50%; width: 22px; height: 22px; font-size: 12px; font-weight: bold; cursor: pointer; }
-        .form-group { margin-bottom: 14px; }
-        .form-group label { display: block; font-size: 11px; font-weight: bold; color: #2b6cb0; margin-bottom: 5px; text-transform: uppercase; }
+        .form-group { margin-bottom: 15px; }
+        .field-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; gap: 8px; }
+        .field-header label { font-size: 11px; font-weight: bold; color: #2b6cb0; text-transform: uppercase; margin: 0; }
+        .field-mic-btn { background: #edf2f7; color: #2b6cb0; border: 1px solid #cbd5e0; border-radius: 6px; padding: 5px 10px; font-size: 12px; font-weight: bold; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; transition: 0.15s; }
+        .field-mic-btn:hover { background: #e2e8f0; }
+        .field-mic-btn.listening { background: #e53e3e; color: #ffffff; border-color: #c53030; animation: pulse 1.5s infinite; }
         .form-group input, .form-group select, .form-group textarea { width: 100%; padding: 11px; border: 2px solid #cbd5e0; border-radius: 6px; box-sizing: border-box; font-size: 16px; font-family: inherit; }
+        .form-group input:focus, .form-group textarea:focus { border-color: #3182ce; outline: none; }
         .btn-save { background: #2b6cb0; color: white; border: none; padding: 15px; width: 100%; border-radius: 8px; font-size: 16px; font-weight: bold; text-transform: uppercase; margin-top: 10px; cursor: pointer; }
     </style>
 </head>
@@ -41,15 +46,23 @@
     <div class="panel">
         <h2 class="section-title">Customer &amp; Project Info</h2>
         <div class="form-group">
-            <label>Customer / Builder Name *</label>
-            <input type="text" id="customer_name" placeholder="e.g., Cayman Builders / John Smith" required>
+            <div class="field-header">
+                <label>Customer / Builder Name *</label>
+                <button type="button" class="field-mic-btn" onclick="toggleFieldMic('customer_name', this)">&#127897;&#65039; Speak</button>
+            </div>
+            <input type="text" id="customer_name" placeholder="Type or tap Speak (e.g., Cayman Builders / John Smith)" required>
         </div>
         <div class="form-group">
-            <label>Jobsite Address *</label>
-            <input type="text" id="address" placeholder="123 Oak Ridge Rd" required>
+            <div class="field-header">
+                <label>Jobsite Address *</label>
+                <button type="button" class="field-mic-btn" onclick="toggleFieldMic('address', this)">&#127897;&#65039; Speak</button>
+            </div>
+            <input type="text" id="address" placeholder="Type or tap Speak (e.g., 123 Oak Ridge Rd)" required>
         </div>
         <div class="form-group">
-            <label>Trade / Project Type</label>
+            <div class="field-header">
+                <label>Trade / Project Type</label>
+            </div>
             <select id="trade_type">
                 <option value="General / Remodel">&#128296; General / Remodel</option>
                 <option value="HVAC">&#10052;&#65039; HVAC</option>
@@ -61,37 +74,54 @@
                 <option value="Landscape">&#127795; Landscape</option>
             </select>
         </div>
+
         <h2 class="section-title" style="margin-top: 22px;">Walk-Through Voice &amp; Photos</h2>
         <div class="action-grid">
-            <button type="button" id="recordBtn" class="ai-btn">&#127897;&#65039; Speak Quote Notes</button>
+            <button type="button" id="recordBtn" class="ai-btn">&#127897;&#65039; Speak All Notes (AI)</button>
             <label class="cam-btn" for="cameraInput">&#128247; Snap Site Photos</label>
             <input type="file" id="cameraInput" accept="image/*" capture="environment" multiple style="display:none;">
         </div>
-        <div id="aiStatus">Tap mic to dictate—your words appear live below as you speak</div>
+        <div id="aiStatus">Speak all notes at once above, or tap &#127897;&#65039; Speak on any individual box below</div>
         <div id="liveTranscriptWrap" class="live-box">
             <div class="live-label">Live Spoken Notes (Real-Time)</div>
             <div id="liveTranscriptText">Listening...</div>
         </div>
         <div id="photoPreviewGrid" class="photo-preview-grid"></div>
+
         <div class="form-group">
-            <label>Requested Scope (What They Want Done)</label>
-            <textarea id="requested_scope" rows="3" placeholder="e.g., Frame and drywall back bonus room, add 4 recessed lights and dedicated 20A circuit..."></textarea>
+            <div class="field-header">
+                <label>Requested Scope (What They Want Done)</label>
+                <button type="button" class="field-mic-btn" onclick="toggleFieldMic('requested_scope', this)">&#127897;&#65039; Speak</button>
+            </div>
+            <textarea id="requested_scope" rows="3" placeholder="Type or tap Speak to dictate what the customer wants done..."></textarea>
         </div>
         <div class="form-group">
-            <label>Property Locations / Areas</label>
-            <input type="text" id="work_locations" placeholder="e.g., Upstairs bonus room, south exterior wall, main panel in garage">
+            <div class="field-header">
+                <label>Property Locations / Areas</label>
+                <button type="button" class="field-mic-btn" onclick="toggleFieldMic('work_locations', this)">&#127897;&#65039; Speak</button>
+            </div>
+            <input type="text" id="work_locations" placeholder="Type or tap Speak (e.g., Upstairs bonus room, south wall, garage panel)">
         </div>
         <div class="form-group">
-            <label>Materials &amp; Measurements to Price</label>
-            <textarea id="materials_to_price" rows="2" placeholder="e.g., 12 sheets 1/2-in drywall, 50ft 12/2 Romex, 4 LED cans"></textarea>
+            <div class="field-header">
+                <label>Materials &amp; Measurements to Price</label>
+                <button type="button" class="field-mic-btn" onclick="toggleFieldMic('materials_to_price', this)">&#127897;&#65039; Speak</button>
+            </div>
+            <textarea id="materials_to_price" rows="2" placeholder="Type or tap Speak (e.g., 12 sheets 1/2-in drywall, 50ft 12/2 Romex, 4 LED cans)"></textarea>
         </div>
         <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 12px;">
             <div class="form-group">
-                <label>Site / Access Conditions</label>
-                <input type="text" id="site_conditions" placeholder="e.g., Gate code #4412, steep driveway">
+                <div class="field-header">
+                    <label>Site / Access Conditions</label>
+                    <button type="button" class="field-mic-btn" onclick="toggleFieldMic('site_conditions', this)">&#127897;&#65039; Speak</button>
+                </div>
+                <input type="text" id="site_conditions" placeholder="Gate code #4412, steep driveway">
             </div>
             <div class="form-group">
-                <label>Est. Hours</label>
+                <div class="field-header">
+                    <label>Est. Hours</label>
+                    <button type="button" class="field-mic-btn" onclick="toggleFieldMic('est_hours', this)">&#127897;&#65039; Speak</button>
+                </div>
                 <input type="number" id="est_hours" placeholder="8" step="0.5">
             </div>
         </div>
@@ -148,6 +178,126 @@
         return uploadedUrls;
     }
 
+    // --- PER-FIELD REAL-TIME VOICE DICTATION ---
+    let activeFieldRecognition = null;
+    let activeFieldBtn = null;
+    let activeFieldId = null;
+
+    function parseSpokenNumber(text) {
+        const wordMap = {
+            zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5,
+            six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
+            eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15,
+            sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20,
+            thirty: 30, forty: 40, fifty: 50, half: 0.5
+        };
+        const lower = text.toLowerCase();
+        const digitMatch = lower.match(/(\d+(\.\d+)?)/);
+        if (digitMatch) return digitMatch[1];
+        let total = 0;
+        let found = false;
+        lower.split(/[\s-]+/).forEach(word => {
+            if (wordMap[word] !== undefined) {
+                total += wordMap[word];
+                found = true;
+            }
+        });
+        return found ? String(total) : '';
+    }
+
+    function stopFieldMic() {
+        if (activeFieldRecognition) {
+            const rec = activeFieldRecognition;
+            activeFieldRecognition = null;
+            try { rec.stop(); } catch (e) {}
+        }
+        if (activeFieldBtn) {
+            activeFieldBtn.innerHTML = '&#127897;&#65039; Speak';
+            activeFieldBtn.classList.remove('listening');
+            activeFieldBtn = null;
+        }
+        activeFieldId = null;
+    }
+
+    function toggleFieldMic(fieldId, btn) {
+        const wasSameField = (activeFieldId === fieldId);
+        stopFieldMic();
+
+        if (isRecording) {
+            isRecording = false;
+            recordBtn.innerHTML = '&#127897;&#65039; Speak All Notes (AI)';
+            recordBtn.style.background = '#805ad5';
+            recordBtn.classList.remove('recording');
+            if (recognition) { try { recognition.stop(); } catch (e) {} }
+            if (mediaRecorder && mediaRecorder.state === 'recording') {
+                mediaRecorder.onstop = null;
+                mediaRecorder.stop();
+            }
+        }
+
+        if (wasSameField) return;
+
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SpeechRecognition) {
+            alert('Live field dictation is not supported in this browser. Use the purple "Speak All Notes (AI)" button above instead.');
+            return;
+        }
+
+        const inputEl = document.getElementById(fieldId);
+        const existingValue = inputEl.value.trim();
+        let capturedFinal = '';
+
+        activeFieldId = fieldId;
+        activeFieldBtn = btn;
+        btn.innerHTML = '&#9209;&#65039; Stop';
+        btn.classList.add('listening');
+
+        const fieldRec = new SpeechRecognition();
+        fieldRec.continuous = true;
+        fieldRec.interimResults = true;
+        fieldRec.lang = 'en-US';
+        activeFieldRecognition = fieldRec;
+
+        fieldRec.onresult = (event) => {
+            let interim = '';
+            for (let i = event.resultIndex; i < event.results.length; i++) {
+                const piece = event.results[i][0].transcript;
+                if (event.results[i].isFinal) {
+                    capturedFinal += piece + ' ';
+                } else {
+                    interim += piece;
+                }
+            }
+            const spoken = (capturedFinal + interim).trim();
+            if (!spoken) return;
+
+            if (fieldId === 'est_hours') {
+                const num = parseSpokenNumber(spoken);
+                if (num) inputEl.value = num;
+            } else {
+                inputEl.value = existingValue ? `${existingValue} ${spoken}` : spoken;
+            }
+        };
+
+        fieldRec.onerror = () => {
+            stopFieldMic();
+        };
+
+        fieldRec.onend = () => {
+            if (activeFieldId === fieldId && activeFieldRecognition === fieldRec) {
+                try { fieldRec.start(); } catch (e) { stopFieldMic(); }
+            }
+        };
+
+        try {
+            fieldRec.start();
+        } catch (err) {
+            stopFieldMic();
+            alert('Microphone access denied. Please allow microphone permissions.');
+        }
+    }
+
+    // --- MASTER AI WALK-THROUGH RECORDING (AUTO-SORTS ALL FIELDS) ---
     let mediaRecorder = null;
     let audioChunks = [];
     let recognition = null;
@@ -188,7 +338,7 @@
                 }
                 recordBtn.innerHTML = '&#9989; Notes Mapped';
                 recordBtn.style.background = '#38a169';
-                aiStatus.innerText = 'Walk-through notes organized! Review and hit Save.';
+                aiStatus.innerText = 'Walk-through notes organized! Tap any box to type or speak edits.';
             } else if (result.invoice) {
                 document.getElementById('requested_scope').value = result.invoice.work_summary || finalTranscript.trim();
                 document.getElementById('work_locations').value = result.invoice.property_unit || '';
@@ -205,7 +355,7 @@
                 }
                 const serverMsg = result.details?.error?.message || result.error || result.message || 'Check mic and try again.';
                 aiStatus.innerText = 'AI Note: ' + serverMsg;
-                recordBtn.innerHTML = '&#127897;&#65039; Speak Quote Notes';
+                recordBtn.innerHTML = '&#127897;&#65039; Speak All Notes (AI)';
                 recordBtn.style.background = '#805ad5';
             }
         } catch (err) {
@@ -213,12 +363,14 @@
                 document.getElementById('requested_scope').value = finalTranscript.trim();
             }
             aiStatus.innerText = 'Transmission Error: ' + err.message;
-            recordBtn.innerHTML = '&#127897;&#65039; Speak Quote Notes';
+            recordBtn.innerHTML = '&#127897;&#65039; Speak All Notes (AI)';
             recordBtn.style.background = '#805ad5';
         }
     }
 
     recordBtn.addEventListener('click', async () => {
+        stopFieldMic();
+
         if (isRecording) {
             isRecording = false;
             recordBtn.innerHTML = '&#9881;&#65039; Organizing...';
@@ -242,7 +394,6 @@
         liveTranscriptWrap.style.display = 'block';
         liveTranscriptText.innerText = 'Listening... start speaking now';
 
-        // 1. Start Real-Time On-Screen Speech-to-Text
         const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
         if (SpeechRecognition) {
             recognition = new SpeechRecognition();
@@ -274,10 +425,9 @@
 
             try { recognition.start(); } catch (e) {}
         } else {
-            liveTranscriptText.innerText = 'Recording audio... (Live preview unavailable on this browser, will transcribe on Stop)';
+            liveTranscriptText.innerText = 'Recording audio... (Will transcribe on Stop)';
         }
 
-        // 2. Also capture audio stream for Whisper backup
         try {
             const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
             mediaRecorder = new MediaRecorder(stream);
@@ -314,6 +464,7 @@
     });
 
     async function saveWalkthrough() {
+        stopFieldMic();
         const customerName = document.getElementById('customer_name').value.trim();
         const address = document.getElementById('address').value.trim();
         const tradeType = document.getElementById('trade_type').value;
