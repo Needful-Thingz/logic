@@ -6,35 +6,195 @@
     <title>Quote &amp; Walk-Through Notes | Needful Thingz</title>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <style>
-        body { font-family: 'Segoe UI', system-ui, sans-serif; background: #e2e8f0; margin: 0; padding: 10px; display: flex; flex-direction: column; align-items: center; }
-        .app-container { background: #ffffff; width: 100%; max-width: 600px; border-radius: 12px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); overflow: hidden; }
-        .header { background: #2b6cb0; color: white; padding: 15px 20px; display: flex; justify-content: space-between; align-items: center; }
-        .header h1 { margin: 0; font-size: 18px; text-transform: uppercase; letter-spacing: 1px; }
-        .back-btn { background: rgba(255,255,255,0.2); color: white; text-decoration: none; padding: 6px 12px; border-radius: 6px; font-size: 12px; font-weight: bold; }
+        body {
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            background: #EEF2F6;
+            color: #1E293B;
+            margin: 0;
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        .app-container {
+            background: #FFFFFF;
+            width: 100%;
+            max-width: 600px;
+            border-radius: 16px;
+            box-shadow: 0 12px 28px -6px rgba(30, 78, 104, 0.12);
+            border: 1px solid #D8E1E8;
+            overflow: hidden;
+        }
+        .header {
+            background: #1E4E68;
+            color: #FFFFFF;
+            padding: 16px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .header h1 { margin: 0; font-size: 17px; text-transform: uppercase; letter-spacing: 1px; }
+        .back-btn {
+            background: rgba(255,255,255,0.18);
+            color: #FFFFFF;
+            text-decoration: none;
+            padding: 6px 14px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 700;
+        }
         .panel { padding: 20px; }
-        .section-title { font-size: 13px; color: #4a5568; text-transform: uppercase; font-weight: bold; margin: 0 0 15px 0; border-bottom: 2px solid #edf2f7; padding-bottom: 8px; }
+        .section-title {
+            font-size: 12px;
+            color: #1E4E68;
+            text-transform: uppercase;
+            font-weight: 800;
+            letter-spacing: 0.8px;
+            margin: 0 0 15px 0;
+            border-bottom: 2px solid #E2E8F0;
+            padding-bottom: 8px;
+        }
         .action-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
-        .ai-btn { background: #805ad5; color: white; border: none; padding: 14px 10px; border-radius: 8px; font-size: 14px; font-weight: bold; cursor: pointer; box-shadow: 0 4px 6px rgba(128, 90, 213, 0.25); }
-        .ai-btn.recording { background: #e53e3e; animation: pulse 1.5s infinite; }
-        .cam-btn { background: #2d3748; color: white; border: none; padding: 14px 10px; border-radius: 8px; font-size: 14px; font-weight: bold; cursor: pointer; text-align: center; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 6px rgba(45, 55, 72, 0.25); }
-        @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.7; } 100% { opacity: 1; } }
-        #aiStatus { font-size: 12px; text-align: center; color: #553c9a; font-weight: bold; background: #faf5ff; border: 1px solid #d6bcfa; padding: 8px; border-radius: 6px; margin-bottom: 12px; word-break: break-word; }
-        .live-box { display: none; background: #f7fafc; border: 2px solid #90cdf4; border-radius: 8px; padding: 12px; margin-bottom: 16px; }
-        .live-label { font-size: 10px; font-weight: bold; color: #2b6cb0; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 5px; }
-        #liveTranscriptText { font-size: 15px; color: #1a202c; line-height: 1.45; min-height: 24px; white-space: pre-wrap; }
+        .ai-btn {
+            background: #C86D2D;
+            color: #FFFFFF;
+            border: none;
+            padding: 14px 10px;
+            border-radius: 10px;
+            font-size: 14px;
+            font-weight: 700;
+            cursor: pointer;
+            box-shadow: 0 4px 10px rgba(200, 109, 45, 0.25);
+            transition: 0.2s;
+        }
+        .ai-btn:hover { background: #B05B20; }
+        .ai-btn.recording { background: #C53030; animation: pulse 1.5s infinite; }
+        .cam-btn {
+            background: #1E4E68;
+            color: #FFFFFF;
+            border: none;
+            padding: 14px 10px;
+            border-radius: 10px;
+            font-size: 14px;
+            font-weight: 700;
+            cursor: pointer;
+            text-align: center;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 10px rgba(30, 78, 104, 0.22);
+            transition: 0.2s;
+        }
+        .cam-btn:hover { background: #163B50; }
+        @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.72; } 100% { opacity: 1; } }
+
+        #aiStatus {
+            font-size: 12px;
+            text-align: center;
+            color: #1E4E68;
+            font-weight: 700;
+            background: #F0F6FA;
+            border: 1px solid #C5D7E4;
+            padding: 9px;
+            border-radius: 8px;
+            margin-bottom: 12px;
+            word-break: break-word;
+        }
+        .live-box {
+            display: none;
+            background: #F2F8F7;
+            border: 1.5px solid #3B7A75;
+            border-radius: 10px;
+            padding: 12px;
+            margin-bottom: 16px;
+        }
+        .live-label {
+            font-size: 10px;
+            font-weight: 800;
+            color: #3B7A75;
+            text-transform: uppercase;
+            letter-spacing: 0.6px;
+            margin-bottom: 5px;
+        }
+        #liveTranscriptText {
+            font-size: 15px;
+            color: #1E293B;
+            line-height: 1.45;
+            min-height: 24px;
+            white-space: pre-wrap;
+        }
         .photo-preview-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 15px; }
-        .photo-thumb { position: relative; border-radius: 8px; overflow: hidden; border: 2px solid #cbd5e0; aspect-ratio: 1 / 1; }
+        .photo-thumb { position: relative; border-radius: 8px; overflow: hidden; border: 2px solid #CBD5E1; aspect-ratio: 1 / 1; }
         .photo-thumb img { width: 100%; height: 100%; object-fit: cover; }
-        .remove-photo { position: absolute; top: 4px; right: 4px; background: rgba(229, 62, 62, 0.9); color: white; border: none; border-radius: 50%; width: 22px; height: 22px; font-size: 12px; font-weight: bold; cursor: pointer; }
+        .remove-photo {
+            position: absolute;
+            top: 4px;
+            right: 4px;
+            background: rgba(197, 48, 48, 0.9);
+            color: #FFFFFF;
+            border: none;
+            border-radius: 50%;
+            width: 22px;
+            height: 22px;
+            font-size: 12px;
+            font-weight: bold;
+            cursor: pointer;
+        }
         .form-group { margin-bottom: 15px; }
         .field-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; gap: 8px; }
-        .field-header label { font-size: 11px; font-weight: bold; color: #2b6cb0; text-transform: uppercase; margin: 0; }
-        .field-mic-btn { background: #edf2f7; color: #2b6cb0; border: 1px solid #cbd5e0; border-radius: 6px; padding: 5px 10px; font-size: 12px; font-weight: bold; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; transition: 0.15s; }
-        .field-mic-btn:hover { background: #e2e8f0; }
-        .field-mic-btn.listening { background: #e53e3e; color: #ffffff; border-color: #c53030; animation: pulse 1.5s infinite; }
-        .form-group input, .form-group select, .form-group textarea { width: 100%; padding: 11px; border: 2px solid #cbd5e0; border-radius: 6px; box-sizing: border-box; font-size: 16px; font-family: inherit; }
-        .form-group input:focus, .form-group textarea:focus { border-color: #3182ce; outline: none; }
-        .btn-save { background: #2b6cb0; color: white; border: none; padding: 15px; width: 100%; border-radius: 8px; font-size: 16px; font-weight: bold; text-transform: uppercase; margin-top: 10px; cursor: pointer; }
+        .field-header label { font-size: 11px; font-weight: 800; color: #1E4E68; text-transform: uppercase; margin: 0; letter-spacing: 0.4px; }
+        .field-mic-btn {
+            background: #F0F6FA;
+            color: #1E4E68;
+            border: 1px solid #C5D7E4;
+            border-radius: 6px;
+            padding: 5px 10px;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            white-space: nowrap;
+            transition: 0.15s;
+        }
+        .field-mic-btn:hover { background: #E1EDF5; border-color: #1E4E68; }
+        .field-mic-btn.listening { background: #C53030; color: #FFFFFF; border-color: #9B2C2C; animation: pulse 1.5s infinite; }
+
+        .form-group input, .form-group select, .form-group textarea {
+            width: 100%;
+            padding: 11px;
+            background: #F8FAFC;
+            border: 1.5px solid #CBD5E1;
+            border-radius: 8px;
+            box-sizing: border-box;
+            font-size: 16px;
+            color: #1E293B;
+            font-family: inherit;
+            transition: 0.15s;
+        }
+        .form-group input:focus, .form-group select:focus, .form-group textarea:focus {
+            background: #FFFFFF;
+            border-color: #3B7A75;
+            outline: none;
+        }
+        .btn-save {
+            background: #3B7A75;
+            color: #FFFFFF;
+            border: none;
+            padding: 15px;
+            width: 100%;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.6px;
+            margin-top: 10px;
+            cursor: pointer;
+            box-shadow: 0 4px 12px rgba(59, 122, 117, 0.25);
+            transition: 0.2s;
+        }
+        .btn-save:hover { background: #2E635E; }
     </style>
 </head>
 <body>
@@ -226,7 +386,7 @@
         if (isRecording) {
             isRecording = false;
             recordBtn.innerHTML = '&#127897;&#65039; Speak All Notes (AI)';
-            recordBtn.style.background = '#805ad5';
+            recordBtn.style.background = '#C86D2D';
             recordBtn.classList.remove('recording');
             if (recognition) { try { recognition.stop(); } catch (e) {} }
             if (mediaRecorder && mediaRecorder.state === 'recording') {
@@ -239,7 +399,7 @@
 
         const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
         if (!SpeechRecognition) {
-            alert('Live field dictation is not supported in this browser. Use the purple "Speak All Notes (AI)" button above instead.');
+            alert('Live field dictation is not supported in this browser. Use the copper "Speak All Notes (AI)" button above instead.');
             return;
         }
 
@@ -337,7 +497,7 @@
                     document.getElementById('est_hours').value = result.quote.estimated_labor_hours;
                 }
                 recordBtn.innerHTML = '&#9989; Notes Mapped';
-                recordBtn.style.background = '#38a169';
+                recordBtn.style.background = '#3B7A75';
                 aiStatus.innerText = 'Walk-through notes organized! Tap any box to type or speak edits.';
             } else if (result.invoice) {
                 document.getElementById('requested_scope').value = result.invoice.work_summary || finalTranscript.trim();
@@ -347,7 +507,7 @@
                     document.getElementById('est_hours').value = result.invoice.labor_hours;
                 }
                 recordBtn.innerHTML = '&#9989; Notes Mapped';
-                recordBtn.style.background = '#38a169';
+                recordBtn.style.background = '#3B7A75';
                 aiStatus.innerText = 'Notes mapped! Review and hit Save.';
             } else {
                 if (finalTranscript.trim() && !document.getElementById('requested_scope').value.trim()) {
@@ -356,7 +516,7 @@
                 const serverMsg = result.details?.error?.message || result.error || result.message || 'Check mic and try again.';
                 aiStatus.innerText = 'AI Note: ' + serverMsg;
                 recordBtn.innerHTML = '&#127897;&#65039; Speak All Notes (AI)';
-                recordBtn.style.background = '#805ad5';
+                recordBtn.style.background = '#C86D2D';
             }
         } catch (err) {
             if (finalTranscript.trim() && !document.getElementById('requested_scope').value.trim()) {
@@ -364,7 +524,7 @@
             }
             aiStatus.innerText = 'Transmission Error: ' + err.message;
             recordBtn.innerHTML = '&#127897;&#65039; Speak All Notes (AI)';
-            recordBtn.style.background = '#805ad5';
+            recordBtn.style.background = '#C86D2D';
         }
     }
 
@@ -374,7 +534,7 @@
         if (isRecording) {
             isRecording = false;
             recordBtn.innerHTML = '&#9881;&#65039; Organizing...';
-            recordBtn.style.background = '#d69e2e';
+            recordBtn.style.background = '#1E4E68';
             recordBtn.classList.remove('recording');
             aiStatus.innerText = 'Organizing your spoken notes into fields...';
 
@@ -458,7 +618,7 @@
 
         isRecording = true;
         recordBtn.innerHTML = '&#128721; Stop &amp; Map';
-        recordBtn.style.background = '#e53e3e';
+        recordBtn.style.background = '#C53030';
         recordBtn.classList.add('recording');
         aiStatus.innerText = 'Listening... watch your words appear live below!';
     });
