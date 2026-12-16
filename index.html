@@ -5,258 +5,384 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Needful Thingz Enterprise</title>
     <style>
+        /* --- COASTAL SLATE & COPPER PALETTE ---
+           60% Soft Mist: #EEF2F6 / #FFFFFF
+           30% Deep Harbor Blue: #1E4E68 | Secondary Sea-Sage: #3B7A75
+           10% Burnished Copper: #C86D2D
+        --------------------------------------- */
+        body {
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            background: #EEF2F6;
+            color: #1E293B;
+            margin: 0;
+            padding: 14px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 20px;
+        }
+
+        .card {
+            background: #FFFFFF;
+            padding: 20px;
+            border-radius: 20px;
+            width: 100%;
+            max-width: 460px;
+            box-shadow: 0 12px 28px -6px rgba(30, 78, 104, 0.12);
+            border: 1px solid #D8E1E8;
+            box-sizing: border-box;
+        }
+
         /* --- BRANDING & LOGO --- */
-        .logo-container { text-align: center; margin: -20px -20px 20px -20px; background: #ffffff; border-radius: 20px 20px 0 0; padding: 15px 0; border-bottom: 3px solid #006fba; }
+        .logo-container {
+            text-align: center;
+            margin: -20px -20px 18px -20px;
+            background: #FFFFFF;
+            border-radius: 20px 20px 0 0;
+            padding: 16px 12px;
+            border-bottom: 3px solid #1E4E68;
+        }
         .logo-img { max-width: 85%; height: auto; display: block; margin: 0 auto; }
+        .logo-fallback { display: none; color: #1E4E68; margin: 0; font-size: 24px; letter-spacing: 1.5px; font-weight: 800; }
 
-        /* --- LAYOUT --- */
-        body { font-family: 'Segoe UI', sans-serif; background: #1a202c; margin: 0; padding: 10px; display: flex; flex-direction: column; align-items: center; gap: 20px; }
-        .card { background: white; padding: 20px; border-radius: 20px; width: 100%; max-width: 450px; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.3); box-sizing: border-box; }
-        
-        /* --- MENU GRIDS --- */
-        .admin-divider { text-align: center; font-size: 12px; font-weight: bold; color: #718096; text-transform: uppercase; margin: 15px 10px 10px 10px; letter-spacing: 1px; border-bottom: 1px solid #e2e8f0; padding-bottom: 5px; }
-        .admin-grid, .trade-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; padding: 0 10px 10px 10px; }
-        
-        .trade-box, .admin-box { background: #f7fafc; border: 2px solid #e2e8f0; padding: 15px; border-radius: 12px; text-align: center; text-decoration: none; color: #2d3748; display: block; transition: 0.2s; }
-        .trade-box:hover, .admin-box:hover { transform: translateY(-2px); }
-        .trade-box:hover { border-color: #3182ce; background: #ebf8ff; }
-        
-        .trade-icon { font-size: 35px; margin-bottom: 10px; display: block; }
-        .trade-name { font-weight: 800; font-size: 13px; display: block; text-transform: uppercase; }
+        /* --- SECTION DIVIDERS --- */
+        .admin-divider {
+            text-align: center;
+            font-size: 11px;
+            font-weight: 800;
+            color: #1E4E68;
+            text-transform: uppercase;
+            margin: 18px 8px 12px 8px;
+            letter-spacing: 1.2px;
+            border-bottom: 2px solid #E2E8F0;
+            padding-bottom: 6px;
+        }
 
-        /* Specific Button Themes */
-        .box-office { border-color: #e2e8f0; }
-        .box-office:hover { border-color: #4a5568; background: #edf2f7; }
-        .box-quote { border-color: #3182ce; background: #ebf8ff; }
-        .box-quote:hover { border-color: #2b6cb0; background: #bee3f8; }
-        .box-invoice { border-color: #48bb78; background: #f0fff4; }
-        .box-invoice:hover { border-color: #2f855a; background: #c6f6d5; }
-        .box-clipboard { border-color: #fc8181; background: #fff5f5; }
-        .box-clipboard:hover { border-color: #e53e3e; background: #fed7d7; }
-        .box-licenses { border-color: #b794f4; background: #faf5ff; }
-        .box-licenses:hover { border-color: #805ad5; background: #e9d8fd; }
-        .box-ledger { border-color: #38a169; background: #f0fff4; }
-        .box-ledger:hover { border-color: #276749; background: #c6f6d5; }
-        .box-settings { border-color: #805ad5; background: #faf5ff; }
-        .box-settings:hover { border-color: #553c9a; background: #e9d8fd; }
+        /* --- UNIFIED CALM MENU GRIDS --- */
+        .admin-grid, .trade-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            padding: 0 6px 8px 6px;
+        }
 
-        .footer { text-align: center; font-size: 11px; color: #a0aec0; margin-top: 20px; }
+        .admin-box, .trade-box {
+            background: #F8FAFC;
+            border: 1.5px solid #CBD5E1;
+            padding: 15px 10px;
+            border-radius: 12px;
+            text-align: center;
+            text-decoration: none;
+            color: #1E293B;
+            display: block;
+            transition: all 0.2s ease;
+        }
 
-        /* --- AI FEATURE STYLES --- */
-        .ai-section-inner { background-color: #2d3748; padding: 20px; border-radius: 12px; text-align: center; color: white; margin: 15px 10px; box-shadow: inset 0 4px 6px rgba(0,0,0,0.3); border: 2px solid #48bb78; }
-        .ai-section-inner h2 { color: #48bb78; text-transform: uppercase; letter-spacing: 1px; margin-top: 0; font-size: 16px; }
-        .record-btn { padding: 15px; font-size: 16px; cursor: pointer; background: #3182ce; color: white; border: none; border-radius: 8px; font-weight: bold; width: 100%; transition: 0.2s; margin: 10px 0; }
-        .record-btn:hover { background: #2b6cb0; }
-        .record-btn.recording { background: #e53e3e; animation: pulse 1.5s infinite; }
-        @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.7; } 100% { opacity: 1; } }
-        
-        .ai-formatted-output { background: #1a202c; padding: 15px; border-radius: 8px; border: 1px solid #4a5568; color: #e2e8f0; text-align: left; font-size: 14px; margin-top: 15px; line-height: 1.5; }
-        .ai-formatted-output h3 { color: #68d391; font-size: 15px; margin-top: 0; border-bottom: 1px solid #4a5568; padding-bottom: 8px; margin-bottom: 10px; text-transform: uppercase; letter-spacing: 1px; }
-        .ai-formatted-output strong { color: #a0aec0; }
-        
-        .reset-btn { background: #e53e3e; color: white; border: none; padding: 12px; width: 100%; border-radius: 6px; font-weight: bold; font-size: 14px; margin-top: 10px; cursor: pointer; transition: 0.2s; }
-        .reset-btn:hover { background: #c53030; }
-        .ai-status { font-weight: bold; color: #f6e05e; font-size: 12px; }
-        .hidden { display: none !important; }
+        .admin-box:hover, .trade-box:hover {
+            border-color: #1E4E68;
+            background: #F0F6FA;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 14px rgba(30, 78, 104, 0.08);
+        }
+
+        .trade-icon { font-size: 30px; margin-bottom: 8px; display: block; }
+        .trade-name { font-weight: 800; font-size: 12.5px; display: block; text-transform: uppercase; color: #1E4E68; letter-spacing: 0.4px; }
+        .tile-sub { display: block; font-size: 10px; color: #3B7A75; font-weight: 600; margin-top: 4px; }
+
+        /* Subtle Featured Highlight for Quote Notes & Field Invoice */
+        .box-featured {
+            background: #F2F8F7;
+            border-color: #8BB8B4;
+        }
+        .box-featured:hover {
+            background: #E4F1EF;
+            border-color: #3B7A75;
+        }
+
+        .footer {
+            text-align: center;
+            font-size: 11px;
+            color: #64748B;
+            margin-top: 18px;
+            padding-top: 12px;
+            border-top: 1px solid #E2E8F0;
+        }
+
+        /* --- AI VOICE-TO-INVOICE SANDBOX --- */
+        .ai-section {
+            background-color: #FFFFFF;
+            padding: 26px 20px;
+            border-top: 4px solid #3B7A75;
+            border-left: 1px solid #D8E1E8;
+            border-right: 1px solid #D8E1E8;
+            border-bottom: 1px solid #D8E1E8;
+            width: 100%;
+            max-width: 800px;
+            border-radius: 16px;
+            box-sizing: border-box;
+            color: #1E293B;
+            text-align: center;
+            box-shadow: 0 12px 28px -6px rgba(30, 78, 104, 0.10);
+        }
+        .ai-section h2 {
+            color: #1E4E68;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-top: 0;
+            font-size: 19px;
+        }
+        .record-btn {
+            padding: 15px 28px;
+            font-size: 16px;
+            cursor: pointer;
+            background: #C86D2D;
+            color: #FFFFFF;
+            border: none;
+            border-radius: 10px;
+            font-weight: 700;
+            width: 100%;
+            max-width: 300px;
+            transition: all 0.2s ease;
+            margin: 14px 0;
+            box-shadow: 0 4px 12px rgba(200, 109, 45, 0.28);
+        }
+        .record-btn:hover { background: #B05B20; transform: translateY(-1px); }
+        .record-btn.recording { background: #C53030; animation: pulse 1.5s infinite; }
+        @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.72; } 100% { opacity: 1; } }
+
+        .ai-status {
+            font-weight: 700;
+            color: #3B7A75;
+            background: #F2F8F7;
+            border: 1px solid #B8D8D4;
+            display: inline-block;
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-size: 13px;
+            margin-bottom: 12px;
+        }
+        .ai-output {
+            background: #F4F7FA;
+            padding: 15px;
+            border-radius: 10px;
+            overflow-x: auto;
+            border: 1px solid #CBD5E1;
+            color: #1E4E68;
+            text-align: left;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 13px;
+            line-height: 1.45;
+        }
+
+        /* --- ARCHITECTURE & FOUNDER SECTIONS --- */
+        .info-card {
+            background-color: #FFFFFF;
+            padding: 32px 24px;
+            border-top: 4px solid #1E4E68;
+            border-left: 1px solid #D8E1E8;
+            border-right: 1px solid #D8E1E8;
+            border-bottom: 1px solid #D8E1E8;
+            width: 100%;
+            max-width: 800px;
+            border-radius: 16px;
+            box-sizing: border-box;
+            box-shadow: 0 10px 24px -6px rgba(30, 78, 104, 0.08);
+        }
+        .info-card h2 { color: #1E4E68; text-transform: uppercase; letter-spacing: 0.8px; margin-top: 0; font-size: 19px; }
+        .info-card h3 { color: #3B7A75; margin: 8px 0 4px 0; font-size: 17px; }
+        .info-card p, .info-card li { line-height: 1.65; color: #334155; font-size: 15px; }
+        .info-card strong { color: #1E4E68; }
     </style>
 </head>
 <body>
 
 <div class="card">
     <div class="logo-container">
-        <img src="nt-logo.png" alt="Needful Thingz Enterprise Field-Ops" class="logo-img">
+        <img src="nt-logo.png" alt="Needful Thingz Enterprise Field-Ops" class="logo-img" onerror="this.style.display='none'; document.getElementById('logoFallback').style.display='block';">
+        <h1 id="logoFallback" class="logo-fallback">NEEDFUL THINGZ</h1>
     </div>
 
-    <!-- 1. ENTERPRISE MANAGEMENT (TOP) -->
-    <div class="admin-divider">Field & Enterprise Management</div>
+    <div class="admin-divider" style="margin-top: 4px;">Field &amp; Enterprise Management</div>
     <div class="admin-grid">
-        <a href="office-portal.html" class="admin-box box-office"><span class="trade-icon">🏢</span><span class="trade-name">Office Portal</span></a>
-        <a href="quote-walkthrough.html" class="admin-box box-quote"><span class="trade-icon">📝</span><span class="trade-name">Quote Notes</span><span style="display:block; font-size:9px; color:#2b6cb0; margin-top:4px;">(AI Voice & Camera)</span></a>
-        <a href="tech-invoice.html" class="admin-box box-invoice"><span class="trade-icon">💵</span><span class="trade-name">Field Invoice</span><span style="display:block; font-size:9px; color:#2f855a; margin-top:4px;">(Billing & AI Voice)</span></a>
-        <a href="kill-clipboard.html" class="admin-box box-clipboard"><span class="trade-icon">📎</span><span class="trade-name" style="font-size: 11px;">Kill The Clipboard</span><span style="display:block; font-size:9px; color:#c53030; margin-top:4px;">(W-9 / Insurance)</span></a>
-        <a href="kill-clipboard.html" class="admin-box box-licenses"><span class="trade-icon">📜</span><span class="trade-name">Master Licenses</span><span style="display:block; font-size:9px; color:#553c9a; margin-top:4px;">(State & Local Certs)</span></a>
-        <a href="company-ledger.html" class="admin-box box-ledger"><span class="trade-icon">📊</span><span class="trade-name">Company Ledger</span><span style="display:block; font-size:9px; color:#276749; margin-top:4px;">(Archived Financials)</span></a>
-        <a href="enterprise-settings.html" class="admin-box box-settings"><span class="trade-icon">⚙️</span><span class="trade-name">Settings</span><span style="display:block; font-size:9px; color:#6b46c1; margin-top:4px;">(Security & Config)</span></a>
+        <a href="office-portal.html" class="admin-box">
+            <span class="trade-icon">&#127970;</span>
+            <span class="trade-name">Office Portal</span>
+            <span class="tile-sub">(Dispatch &amp; CRM)</span>
+        </a>
+
+        <a href="quote-walkthrough.html" class="admin-box box-featured">
+            <span class="trade-icon">&#128221;</span>
+            <span class="trade-name">Quote Notes</span>
+            <span class="tile-sub">(AI Voice &amp; Camera)</span>
+        </a>
+
+        <a href="tech-invoice.html" class="admin-box box-featured">
+            <span class="trade-icon">&#128181;</span>
+            <span class="trade-name">Field Invoice</span>
+            <span class="tile-sub">(Billing &amp; Closeout)</span>
+        </a>
+
+        <a href="kill-clipboard.html" class="admin-box">
+            <span class="trade-icon">&#128206;</span>
+            <span class="trade-name" style="font-size: 11.5px;">Kill The Clipboard</span>
+            <span class="tile-sub">(W-9 / Insurance)</span>
+        </a>
+
+        <a href="kill-clipboard.html" class="admin-box">
+            <span class="trade-icon">&#128220;</span>
+            <span class="trade-name">Master Licenses</span>
+            <span class="tile-sub">(State &amp; Local Certs)</span>
+        </a>
+
+        <a href="company-ledger.html" class="admin-box">
+            <span class="trade-icon">&#128202;</span>
+            <span class="trade-name">Company Ledger</span>
+            <span class="tile-sub">(Archived Financials)</span>
+        </a>
+
+        <a href="enterprise-settings.html" class="admin-box" style="grid-column: span 2;">
+            <span class="trade-icon">&#9881;&#65039;</span>
+            <span class="trade-name">Enterprise Settings</span>
+            <span class="tile-sub">(Security &amp; Configuration)</span>
+        </a>
     </div>
 
-    <!-- 2. AI VOICE TO INVOICE SANDBOX (MIDDLE) -->
-    <div class="ai-section-inner">
-        <h2>AI Voice-to-Invoice Sandbox</h2>
-        <p style="color: #a0aec0; font-size: 12px; margin-bottom: 10px;">Click record, describe the work completed, and watch the AI structure the data instantly.</p>
-        
-        <button id="recordBtn" class="record-btn">🎤 Start Recording</button>
-        <div id="status" class="ai-status">System Ready.</div>
-        
-        <div id="formattedOutput" class="ai-formatted-output hidden">
-            <h3>✅ Invoice Generated</h3>
-            <p><strong>Property/Unit:</strong> <span id="out-unit"></span></p>
-            <p><strong>Work Summary:</strong> <span id="out-summary"></span></p>
-            <p><strong>Parts Used:</strong> <span id="out-parts"></span></p>
-            <p><strong>Labor:</strong> <span id="out-labor"></span> Hours</p>
-            <p style="font-size: 16px; color: #48bb78; font-weight: bold; margin-top: 10px; border-top: 1px dashed #4a5568; padding-top: 10px;">
-                Total Estimated Cost: $<span id="out-cost"></span>
-            </p>
-        </div>
-
-        <button id="resetBtn" class="reset-btn hidden">🗑️ Discard & Re-Record</button>
-    </div>
-
-    <!-- 3. TRADE MODULES (BOTTOM) -->
     <div class="admin-divider">Guided Logic Trade Modules</div>
     <div class="trade-grid">
-        <a href="hvac-logic.html" class="trade-box"><span class="trade-icon">❄️</span><span class="trade-name">HVAC</span></a>
-        <a href="electric-logic.html" class="trade-box"><span class="trade-icon">⚡</span><span class="trade-name">Electrical</span></a>
-        <a href="plumbing-logic.html" class="trade-box"><span class="trade-icon">🚰</span><span class="trade-name">Plumbing</span></a>
-        <a href="kitchen-logic.html" class="trade-box"><span class="trade-icon">🧊</span><span class="trade-name">Kitchen</span></a>
-        <a href="solar-logic.html" class="trade-box"><span class="trade-icon">☀️</span><span class="trade-name">Solar</span></a>
-        <a href="smarthome-logic.html" class="trade-box"><span class="trade-icon">🏠</span><span class="trade-name">Smart Home</span></a>
-        <a href="gc-logic.html" class="trade-box"><span class="trade-icon">🔨</span><span class="trade-name">General</span></a>
-        <a href="land-logic.html" class="trade-box"><span class="trade-icon">🌳</span><span class="trade-name">Landscape</span></a>
+        <a href="hvac-logic.html" class="trade-box"><span class="trade-icon">&#10052;&#65039;</span><span class="trade-name">HVAC</span></a>
+        <a href="electric-logic.html" class="trade-box"><span class="trade-icon">&#9889;</span><span class="trade-name">Electrical</span></a>
+        <a href="plumbing-logic.html" class="trade-box"><span class="trade-icon">&#128688;</span><span class="trade-name">Plumbing</span></a>
+        <a href="kitchen-logic.html" class="trade-box"><span class="trade-icon">&#129482;</span><span class="trade-name">Kitchen</span></a>
+        <a href="solar-logic.html" class="trade-box"><span class="trade-icon">&#9728;&#65039;</span><span class="trade-name">Solar</span></a>
+        <a href="smarthome-logic.html" class="trade-box"><span class="trade-icon">&#127968;</span><span class="trade-name">Smart Home</span></a>
+        <a href="gc-logic.html" class="trade-box"><span class="trade-icon">&#128296;</span><span class="trade-name">General</span></a>
+        <a href="land-logic.html" class="trade-box"><span class="trade-icon">&#127795;</span><span class="trade-name">Landscape</span></a>
     </div>
 
     <div class="footer">
-        © 2026 Needful Thingz.<br>
-        <span style="color: #006fba;">Enterprise Field-Ops & Digital Portfolio System</span>
+        &copy; 2026 Needful Thingz.<br>
+        <span style="color: #1E4E68; font-weight: 600;">Enterprise Field-Ops &amp; Digital Portfolio System</span>
     </div>
 </div>
 
-<!-- ARCHITECTURE SECTION -->
-<section style="background-color: #f4f4f4; padding: 40px 20px; border-top: 4px solid #0056b3; width: 100%; max-width: 800px; border-radius: 8px; box-sizing: border-box;">
-    <div style="margin: 0 auto; font-family: Arial, sans-serif;">
-        <h2 style="color: #333; text-transform: uppercase; letter-spacing: 1px;">From The Field, For The Field</h2>
-        <h3 style="color: #0056b3; margin-top: 10px;">W. Dalton Smith</h3>
-        <p style="font-style: italic; color: #666;">Solution Architect | HVAC Systems Specialist</p>
-        <hr style="border: 0; height: 1px; background: #ccc; margin: 20px 0;">
-        <p style="line-height: 1.6; color: #444;">I spent over 10 years in the field. I know exactly what it feels like to be on a roof at 2:00 PM in July trying to read smeared ink on a battered clipboard, or calling the office for the third time because a customer's service history wasn't logged correctly.</p>
-        <p style="line-height: 1.6; color: #444;">The real bottleneck in the trades isn't turning wrenches—it's the massive amount of <strong>Operational Drag</strong>. Lost paperwork, missing licenses, and messy billing slow technicians down and cost the business money.</p>
-        <p style="line-height: 1.6; color: #444;">I built <strong>Needful Thingz Enterprise</strong> to solve this. Our mandate is simple: <strong>Kill The Clipboard.</strong> We digitize compliance, automate field math, streamline dispatch, and organize the entire company portfolio so you can get the administrative BS out of the way and focus on the job.</p>
-        <p style="font-weight: bold; color: #0056b3; margin-top: 20px;">We don't just fix machines; we engineer the operations that keep the company moving.</p>
-    </div>
+<!-- AI VOICE TO INVOICE SANDBOX -->
+<section class="ai-section">
+    <h2>AI Voice-to-Invoice Sandbox</h2>
+    <p style="color: #475569; margin-bottom: 14px; font-size: 14px;">Tap record, describe the work completed, and watch the AI structure your billing data automatically.</p>
+    
+    <button id="recordBtn" class="record-btn">&#127908; Start Recording</button><br>
+    <div id="status" class="ai-status">System Ready</div>
+    
+    <h3 style="color: #1E4E68; text-align: left; font-size: 14px; text-transform: uppercase; letter-spacing: 0.5px; margin-top: 16px;">Structured Output Preview:</h3>
+    <pre id="output" class="ai-output">{
+  "status": "Awaiting audio input..."
+}</pre>
 </section>
 
-<!-- FIELD-OPS ARCHITECTURE SUITE -->
-<div style="padding: 20px; background-color: #f4f4f9; border-radius: 8px; border: 1px solid #ddd; width: 100%; max-width: 800px; box-sizing: border-box;">
-    <h2 style="color: #333;">The Digital Field-Ops Architecture Suite</h2>
-    <p style="font-size: 16px; color: #555;"><em>A proprietary framework designed to eliminate paperwork, organize enterprise-level data, and give technicians instant access to the company portfolio.</em></p>
-    <ul style="line-height: 1.8; color: #444;">
-        <li><strong>Module 01: The Command Center</strong> - Office-side dispatching, customer CRM, and live ticket tracking.</li>
-        <li><strong>Module 02: Digital Compliance Binder</strong> - Instant mobile access to W-9s, COIs, and Master Licenses.</li>
-        <li><strong>Module 03: Field Reference Data</strong> - Rapid-access specification and diagnostic reference trees across 8 distinct trades.</li>
-        <li><strong>Module 04: Automated Billing Engine</strong> - Self-calculating field invoices that sync directly back to the office portal.</li>
-        <li><strong>Module 05: UI/UX Translation</strong> - Mobile-first interface designed for "fat-finger" ease of use in extreme field conditions.</li>
-        <li><strong>Module 06: Data Orchestration</strong> - Secure routing protocols keeping customer data safe and accessible only to authorized personnel.</li>
+<!-- ARCHITECTURE SECTION -->
+<section class="info-card">
+    <h2>From The Field, For The Field</h2>
+    <h3>W. Dalton Smith</h3>
+    <p style="font-style: italic; color: #64748B; margin-top: 0;">Solution Architect | HVAC Systems Specialist</p>
+    <hr style="border: 0; height: 1px; background: #E2E8F0; margin: 18px 0;">
+    <p>I spent over 10 years in the field. I know exactly what it feels like to be on a roof at 2:00 PM in July trying to read smeared ink on a battered clipboard, or calling the office for the third time because a customer's service history wasn't logged correctly.</p>
+    <p>The real bottleneck in the trades isn't turning wrenches—it's the massive amount of <strong>Operational Drag</strong>. Lost paperwork, missing licenses, and messy billing slow technicians down and cost the business money.</p>
+    <p>I built <strong>Needful Thingz Enterprise</strong> to solve this. Our mandate is simple: <strong>Kill The Clipboard.</strong> We digitize compliance, automate field math, streamline dispatch, and organize the entire company portfolio so you can get the administrative clutter out of the way and focus on the job.</p>
+    <p style="font-weight: 700; color: #3B7A75; margin-top: 18px;">We don't just fix machines; we engineer the operations that keep the company moving.</p>
+</section>
+
+<div class="info-card" style="border-top-color: #3B7A75;">
+    <h2>The Digital Field-Ops Architecture Suite</h2>
+    <p style="font-size: 15px; color: #475569;"><em>A proprietary framework designed to eliminate paperwork, organize enterprise-level data, and give technicians instant access to the company portfolio.</em></p>
+    <ul style="padding-left: 20px;">
+        <li><strong>Module 01: The Command Center</strong> — Office-side dispatching, customer CRM, and live ticket tracking.</li>
+        <li><strong>Module 02: Digital Compliance Binder</strong> — Instant mobile access to W-9s, COIs, and Master Licenses.</li>
+        <li><strong>Module 03: Field Reference Data</strong> — Rapid-access specification and diagnostic reference trees across 8 distinct trades.</li>
+        <li><strong>Module 04: Automated Billing Engine</strong> — Self-calculating field invoices and walk-through quotes that sync directly back to the office portal.</li>
+        <li><strong>Module 05: UI/UX Translation</strong> — Calm, mobile-first interface designed for effortless field use in bright sunlight or low-light mechanical rooms.</li>
+        <li><strong>Module 06: Data Orchestration</strong> — Secure routing protocols keeping customer data safe and accessible only to authorized personnel.</li>
     </ul>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
+    // --- 1. SMART AI RECORDING LOGIC ---
     let mediaRecorder;
     let audioChunks = [];
     const recordBtn = document.getElementById('recordBtn');
     const statusDiv = document.getElementById('status');
-    const formattedOutput = document.getElementById('formattedOutput');
-    const resetBtn = document.getElementById('resetBtn');
-
-    resetBtn.addEventListener('click', () => {
-        formattedOutput.classList.add('hidden');
-        resetBtn.classList.add('hidden');
-        statusDiv.textContent = 'System Ready.';
-        statusDiv.style.color = '#f6e05e';
-    });
+    const outputPre = document.getElementById('output');
 
     recordBtn.addEventListener('click', async () => {
-      if (mediaRecorder && mediaRecorder.state === 'recording') {
-        mediaRecorder.stop();
-        recordBtn.textContent = '⚙️ Processing AI...';
-        recordBtn.style.background = '#d69e2e';
-        recordBtn.classList.remove('recording');
-        statusDiv.textContent = 'Transmitting securely to cloud...';
-        return;
-      }
-
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        mediaRecorder = new MediaRecorder(stream);
-        audioChunks = [];
-
-        mediaRecorder.ondataavailable = event => { audioChunks.push(event.data); };
-
-        mediaRecorder.onstop = async () => {
-          const mimeType = mediaRecorder.mimeType || 'audio/webm';
-          let ext = 'webm';
-          if (mimeType.includes('mp4')) ext = 'mp4';
-          else if (mimeType.includes('mpeg')) ext = 'mp3';
-          else if (mimeType.includes('ogg')) ext = 'ogg';
-
-          const audioBlob = new Blob(audioChunks, { type: mimeType });
-          const formData = new FormData();
-          formData.append('file', audioBlob, `recording.${ext}`);
-
-          try {
-            const response = await fetch('https://zndgwxlnwftschvwwvob.supabase.co/functions/v1/voice-to-invoice', {
-              method: 'POST',
-              body: formData
-            });
-
-            const result = await response.json();
-            
-            if(result.invoice) {
-                document.getElementById('out-unit').innerText = result.invoice.property_unit || 'N/A';
-                document.getElementById('out-summary').innerText = result.invoice.work_summary || 'N/A';
-                document.getElementById('out-parts').innerText = (result.invoice.parts_used || []).join(', ');
-                document.getElementById('out-labor').innerText = result.invoice.labor_hours || '0';
-                
-                let cost = result.invoice.total_estimated_cost || 0;
-                document.getElementById('out-cost').innerText = cost.toFixed(2);
-                
-                formattedOutput.classList.remove('hidden');
-                resetBtn.classList.remove('hidden');
-                statusDiv.textContent = 'Data mapped successfully.';
-                statusDiv.style.color = '#68d391';
-            } else {
-                statusDiv.textContent = 'Transmission Error: Could not map data.';
-                statusDiv.style.color = '#fc8181';
-            }
-            
+        if (mediaRecorder && mediaRecorder.state === 'recording') {
+            mediaRecorder.stop();
             recordBtn.textContent = '🎤 Start Recording';
-            recordBtn.style.background = '#3182ce';
-          } catch (err) {
-            console.error(err);
-            statusDiv.textContent = 'Transmission Error.';
-            statusDiv.style.color = '#fc8181';
-            recordBtn.textContent = '🎤 Start Recording';
-            recordBtn.style.background = '#3182ce';
-          }
-        };
+            recordBtn.classList.remove('recording');
+            statusDiv.textContent = 'Organizing notes with AI...';
+            return;
+        }
 
-        formattedOutput.classList.add('hidden');
-        resetBtn.classList.add('hidden');
-        mediaRecorder.start();
-        recordBtn.textContent = '🛑 Stop Recording';
-        recordBtn.style.background = '#e53e3e';
-        recordBtn.classList.add('recording');
-        statusDiv.textContent = 'Listening to field notes...';
-        statusDiv.style.color = '#f6e05e';
-      } catch (err) {
-        alert('Microphone access denied. Please allow microphone permissions.');
-        console.error(err);
-      }
+        try {
+            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            mediaRecorder = new MediaRecorder(stream);
+            audioChunks = [];
+
+            mediaRecorder.ondataavailable = event => {
+                if (event.data && event.data.size > 0) audioChunks.push(event.data);
+            };
+
+            mediaRecorder.onstop = async () => {
+                stream.getTracks().forEach(track => track.stop());
+                const mimeType = mediaRecorder.mimeType || 'audio/webm';
+                let ext = 'webm';
+                if (mimeType.includes('mp4')) ext = 'mp4';
+                else if (mimeType.includes('mpeg')) ext = 'mp3';
+                else if (mimeType.includes('ogg')) ext = 'ogg';
+
+                const audioBlob = new Blob(audioChunks, { type: mimeType });
+                const formData = new FormData();
+                formData.append('file', audioBlob, `recording.${ext}`);
+
+                try {
+                    const response = await fetch('https://zndgwxlnwftschvwwvob.supabase.co/functions/v1/voice-to-invoice', {
+                        method: 'POST',
+                        body: formData
+                    });
+
+                    const result = await response.json();
+                    outputPre.textContent = JSON.stringify(result, null, 2);
+                    statusDiv.textContent = response.ok ? 'Invoice Data Structured!' : 'Check Mic & Try Again';
+                } catch (err) {
+                    statusDiv.textContent = 'Transmission Error';
+                    outputPre.textContent = 'Error: ' + err.message;
+                }
+            };
+
+            mediaRecorder.start();
+            recordBtn.textContent = '🛑 Stop Recording';
+            recordBtn.classList.add('recording');
+            statusDiv.textContent = 'Listening... Speak your field notes now';
+        } catch (err) {
+            alert('Microphone access denied. Please allow microphone permissions.');
+        }
     });
 
-    const SUPABASE_URL = 'https://zndgwxlnwftschvwwvob.supabase.co'; 
+    // --- 2. SECURITY LOGIC ---
+    const SUPABASE_URL = 'https://zndgwxlnwftschvwwvob.supabase.co';
     const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpuZGd3eGxud2Z0c2Nodnd3dm9iIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODY4MTg1MzksImV4cCI6MjEwMjM5NDUzOX0.jqXapcoBUOyG0TbE8AX0hKQQu6Pl_b-j2Qb-yrf8t6Q';
 
     async function enforceSecurity() {
         try {
             const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
             const { data, error } = await supabaseClient.auth.getSession();
-            if (error || !data.session) { window.location.href = 'login.html'; }
+            if (error || !data.session) {
+                window.location.href = 'login.html';
+            }
         } catch (err) {
-            console.error("CRITICAL ERROR IN SECURITY SYSTEM:", err);
-            window.location.href = 'login.html'; 
+            window.location.href = 'login.html';
         }
     }
-    enforceSecurity(); 
+    enforceSecurity();
 </script>
 </body>
 </html>
