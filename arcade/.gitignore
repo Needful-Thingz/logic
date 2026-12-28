@@ -1,4 +1,4 @@
-﻿node_modules/
+node_modules/
 **/node_modules/
 **/build/
 **/.gradle/
@@ -8,3 +8,4 @@ vanguard.zip
 *.keystore
 KEYSTORE_CREDENTIALS.txt
 .env
+keystore.properties

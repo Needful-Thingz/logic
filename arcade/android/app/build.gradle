@@ -16,12 +16,17 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
-        signingConfigs {
+            signingConfigs {
         release {
-            storeFile file('vanguardx-release.jks')
-            storePassword 'Needful2026!'
-            keyAlias 'vanguardx_key'
-            keyPassword 'Needful2026!'
+            def propsFile = file('keystore.properties')
+            if (propsFile.exists()) {
+                def props = new java.util.Properties()
+                propsFile.withInputStream { props.load(it) }
+                storeFile file(props['storeFile'])
+                storePassword props['storePassword']
+                keyAlias props['keyAlias']
+                keyPassword props['keyPassword']
+            }
         }
     }
     buildTypes {

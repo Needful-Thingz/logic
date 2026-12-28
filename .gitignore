@@ -2,3 +2,8 @@ node_modules/
 android/.gradle/
 android/app/build/
 *.bak
+*.jks
+*.keystore
+keystore.properties
+KEYSTORE_CREDENTIALS.txt
+.env
