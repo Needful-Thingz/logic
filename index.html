@@ -193,6 +193,7 @@
         .info-card p, .info-card li { line-height: 1.65; color: #334155; font-size: 15px; }
         .info-card strong { color: #1E4E68; }
     </style>
+<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#1E4E68"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="NT Enterprise"><link rel="apple-touch-icon" href="icon-192.png">
 </head>
 <body>
 
@@ -259,7 +260,8 @@
         <a href="land-logic.html" class="trade-box"><span class="trade-icon">&#127795;</span><span class="trade-name">Landscape</span></a>
     </div>
 
-    <div class="footer">
+    <div id="installWrap" style="display:none;margin:10px 6px 4px"><button type="button" id="installAppBtn" style="width:100%;background:#C86D2D;color:#fff;border:none;padding:12px;border-radius:10px;font-size:14px;font-weight:700;cursor:pointer">&#128242; Install Needful Thingz App</button></div>
+<div class="footer">
         &copy; 2026 Needful Thingz.<br>
         <span style="color: #1E4E68; font-weight: 600;">Enterprise Field-Ops &amp; Digital Portfolio System</span>
     </div>
@@ -384,5 +386,6 @@
     }
     enforceSecurity();
 </script>
+<script>(function(){if("serviceWorker" in navigator){navigator.serviceWorker.register("./sw.js").catch(function(){});}var dp=null,iw=document.getElementById("installWrap"),ib=document.getElementById("installAppBtn"),st=window.matchMedia("(display-mode: standalone)").matches||window.navigator.standalone;if(!st&&iw&&ib){window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();dp=e;iw.style.display="block";});ib.addEventListener("click",function(){if(!dp)return;dp.prompt();dp.userChoice.then(function(){dp=null;iw.style.display="none";});});window.addEventListener("appinstalled",function(){iw.style.display="none";});}})();</script>
 </body>
 </html>
