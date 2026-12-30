@@ -260,7 +260,7 @@
         <a href="land-logic.html" class="trade-box"><span class="trade-icon">&#127795;</span><span class="trade-name">Landscape</span></a>
     </div>
 
-    <div id="installWrap" style="display:none;margin:10px 6px 4px"><button type="button" id="installAppBtn" style="width:100%;background:#C86D2D;color:#fff;border:none;padding:12px;border-radius:10px;font-size:14px;font-weight:700;cursor:pointer">&#128242; Install Needful Thingz App</button></div>
+    <div id="installWrap" style="display:block;margin:10px 6px 4px"><button type="button" id="installAppBtn" style="width:100%;background:#C86D2D;color:#fff;border:none;padding:12px;border-radius:10px;font-size:14px;font-weight:700;cursor:pointer">&#128242; Install Needful Thingz App</button><div id="installHelp" style="display:none;margin-top:8px;padding:10px 12px;background:#EEF2F6;color:#1E293B;border:1px solid #CBD5E1;border-radius:8px;font-size:12px;line-height:1.5;text-align:left"><strong>How to install on this device:</strong><br>&bull; <strong>Android Chrome:</strong> Tap <strong>&#8942;</strong> &rarr; <strong>Install app</strong> (or Add to Home screen)<br>&bull; <strong>iPhone Safari:</strong> Tap <strong>Share</strong> &rarr; <strong>Add to Home Screen</strong><br>&bull; <strong>Computer Chrome/Edge:</strong> Click the install icon in the address bar</div></div>
 <div class="footer">
         &copy; 2026 Needful Thingz.<br>
         <span style="color: #1E4E68; font-weight: 600;">Enterprise Field-Ops &amp; Digital Portfolio System</span>
@@ -386,6 +386,6 @@
     }
     enforceSecurity();
 </script>
-<script>(function(){if("serviceWorker" in navigator){navigator.serviceWorker.register("./sw.js").catch(function(){});}var dp=null,iw=document.getElementById("installWrap"),ib=document.getElementById("installAppBtn"),st=window.matchMedia("(display-mode: standalone)").matches||window.navigator.standalone;if(!st&&iw&&ib){window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();dp=e;iw.style.display="block";});ib.addEventListener("click",function(){if(!dp)return;dp.prompt();dp.userChoice.then(function(){dp=null;iw.style.display="none";});});window.addEventListener("appinstalled",function(){iw.style.display="none";});}})();</script>
+<script>(function(){if("serviceWorker" in navigator){navigator.serviceWorker.register("./sw.js").catch(function(){});}var dp=null,iw=document.getElementById("installWrap"),ib=document.getElementById("installAppBtn"),ih=document.getElementById("installHelp"),ic=document.getElementById("installClose"),st=window.matchMedia("(display-mode: standalone)").matches||window.navigator.standalone;if(st){if(iw)iw.style.display="none";return;}if(iw)iw.style.display="block";window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();dp=e;if(iw)iw.style.display="block";});if(ic&&iw){ic.addEventListener("click",function(){iw.style.display="none";});}if(ib){ib.addEventListener("click",function(){if(dp){dp.prompt();dp.userChoice.then(function(){dp=null;if(iw)iw.style.display="none";});}else if(ih){ih.style.display=ih.style.display==="block"?"none":"block";}});}window.addEventListener("appinstalled",function(){if(iw)iw.style.display="none";});})();</script>
 </body>
 </html>
